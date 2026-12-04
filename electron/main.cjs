@@ -1,8 +1,13 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { exec } = require('child_process');
 const dgram = require('dgram');
 const http = require('http');
 const net = require('net');
+const os = require('os');
 const path = require('path');
+
+const AGENT_PORT = Number(process.env.PHYSICS_AGENT_PORT || 51820);
+let agentServer = null;
 
 const isDev = !app.isPackaged && (Boolean(process.env.VITE_DEV_SERVER_URL) || process.argv.includes('--dev'));
 const devUrl = process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173';
@@ -46,22 +51,37 @@ ipcMain.handle('device:ping', async (_event, { host, port, timeoutMs = 2500 }) =
   });
 });
 
-ipcMain.handle('device:wol', async (_event, { mac, broadcastIp = '255.255.255.255', port = 9 }) => {
+ipcMain.handle('device:wol', async (_event, { mac, broadcastIp = '255.255.255.255', targetIp = '', port = 9 }) => {
   const macBytes = parseMacBytes(mac);
   const packet = Buffer.alloc(6 + 16 * 6, 0xff);
   for (let i = 6; i < packet.length; i += 6) {
     macBytes.copy(packet, i);
   }
 
+  const targets = Array.from(
+    new Set([broadcastIp, targetIp].map((s) => String(s || '').trim()).filter(Boolean)),
+  );
+  if (targets.length === 0) targets.push('255.255.255.255');
+
   return new Promise((resolve, reject) => {
     const socket = dgram.createSocket('udp4');
     socket.bind(() => {
       socket.setBroadcast(true);
-      socket.send(packet, 0, packet.length, Number(port), String(broadcastIp), (err) => {
-        socket.close();
-        if (err) reject(err);
-        else resolve({ ok: true });
-      });
+      let sentCount = 0;
+      let lastErr = null;
+      let pending = targets.length;
+      for (const dest of targets) {
+        socket.send(packet, 0, packet.length, Number(port), dest, (err) => {
+          if (err) lastErr = err;
+          else sentCount++;
+          pending--;
+          if (pending === 0) {
+            socket.close();
+            if (sentCount > 0) resolve({ ok: true });
+            else reject(lastErr || new Error('Failed to send WOL packet'));
+          }
+        });
+      }
     });
   });
 });
@@ -135,7 +155,106 @@ function createWindow() {
   }
 }
 
+function executePowerAction(action, delaySeconds = 0) {
+  if (process.platform !== 'win32') {
+    return Promise.reject(new Error(`Unsupported platform: ${process.platform}`));
+  }
+  const delay = Math.max(0, Math.floor(Number(delaySeconds) || 0));
+  let cmd = '';
+  switch (action) {
+    case 'shutdown':
+      cmd = `shutdown /s /t ${delay}`;
+      break;
+    case 'restart':
+      cmd = `shutdown /r /t ${delay}`;
+      break;
+    case 'sleep':
+      cmd = 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0';
+      break;
+    case 'lock':
+      cmd = 'rundll32.exe user32.dll,LockWorkStation';
+      break;
+    case 'timer':
+      cmd = delay > 0 ? `shutdown /s /t ${delay}` : 'shutdown /a';
+      break;
+    default:
+      return Promise.reject(new Error(`Unknown action: ${action}`));
+  }
+
+  return new Promise((resolve, reject) => {
+    exec(cmd, { windowsHide: true }, (err) => {
+      if (err) reject(err);
+      else resolve();
+    });
+  });
+}
+
+function startDeviceAgentServer(port) {
+  if (agentServer) return;
+  agentServer = http.createServer((req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    if (req.method === 'GET' && (req.url === '/' || req.url === '/api/status')) {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(
+        JSON.stringify({
+          ok: true,
+          name: os.hostname(),
+          uptimeSeconds: Math.floor(os.uptime()),
+          platform: process.platform,
+        }),
+      );
+      return;
+    }
+
+    if (req.method === 'POST' && req.url === '/api/command') {
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 65536) req.destroy();
+      });
+      req.on('end', () => {
+        try {
+          const parsed = JSON.parse(body || '{}');
+          const action = String(parsed.action || '').trim();
+          const delaySeconds = Number(parsed.delaySeconds || 0);
+          executePowerAction(action, delaySeconds)
+            .then(() => {
+              res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+              res.end(JSON.stringify({ ok: true, action }));
+            })
+            .catch((err) => {
+              res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+              res.end(JSON.stringify({ ok: false, error: err.message }));
+            });
+        } catch (err) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ ok: false, error: 'Invalid JSON' }));
+        }
+      });
+      return;
+    }
+
+    res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: false, error: 'Not found' }));
+  });
+
+  agentServer.on('error', (err) => {
+    console.warn('Device agent server error:', err.message);
+  });
+  agentServer.listen(port, '0.0.0.0');
+}
+
 app.whenReady().then(() => {
+  startDeviceAgentServer(AGENT_PORT);
   createWindow();
 
   app.on('activate', () => {
@@ -143,6 +262,13 @@ app.whenReady().then(() => {
       createWindow();
     }
   });
+});
+
+app.on('will-quit', () => {
+  if (agentServer) {
+    agentServer.close();
+    agentServer = null;
+  }
 });
 
 app.on('window-all-closed', () => {

@@ -61,6 +61,7 @@ public class DeviceControlPlugin extends Plugin {
     public void sendWol(PluginCall call) {
         String macStr = call.getString("mac", "").trim();
         String broadcastIp = call.getString("broadcastIp", "255.255.255.255").trim();
+        String targetIp = call.getString("targetIp", "").trim();
         int port = call.getInt("port", 9);
 
         if (macStr.isEmpty()) {
@@ -79,11 +80,29 @@ public class DeviceControlPlugin extends Plugin {
                     System.arraycopy(macBytes, 0, packetBytes, i, macBytes.length);
                 }
 
-                InetAddress address = InetAddress.getByName(broadcastIp);
+                java.util.LinkedHashSet<String> destinations = new java.util.LinkedHashSet<>();
+                if (!broadcastIp.isEmpty()) destinations.add(broadcastIp);
+                if (!targetIp.isEmpty()) destinations.add(targetIp);
+                if (destinations.isEmpty()) destinations.add("255.255.255.255");
+
+                int sent = 0;
+                Exception lastErr = null;
                 try (DatagramSocket socket = new DatagramSocket()) {
                     socket.setBroadcast(true);
-                    DatagramPacket packet = new DatagramPacket(packetBytes, packetBytes.length, address, port);
-                    socket.send(packet);
+                    for (String dest : destinations) {
+                        try {
+                            InetAddress address = InetAddress.getByName(dest);
+                            DatagramPacket packet = new DatagramPacket(packetBytes, packetBytes.length, address, port);
+                            socket.send(packet);
+                            sent++;
+                        } catch (Exception ex) {
+                            lastErr = ex;
+                        }
+                    }
+                }
+
+                if (sent == 0 && lastErr != null) {
+                    throw lastErr;
                 }
 
                 JSObject ret = new JSObject();

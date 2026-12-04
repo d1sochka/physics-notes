@@ -16,7 +16,12 @@ export interface CommandResult {
 
 interface DeviceControlBridge {
   pingTcp(opts: { host: string; port: number; timeoutMs?: number }): Promise<PingResult>;
-  sendWol(opts: { mac: string; broadcastIp?: string; port?: number }): Promise<{ ok: boolean }>;
+  sendWol(opts: {
+    mac: string;
+    broadcastIp?: string;
+    targetIp?: string;
+    port?: number;
+  }): Promise<{ ok: boolean }>;
   sendCommand(opts: {
     host: string;
     port: number;
@@ -53,6 +58,16 @@ export function isValidPort(port: number | string): boolean {
 export function isValidMac(mac: string): boolean {
   const cleaned = mac.trim().replace(/[:\-.]/g, '');
   return /^[0-9a-fA-F]{12}$/.test(cleaned);
+}
+
+export function isPrivateIPv4(ip: string): boolean {
+  const trimmed = ip.trim();
+  if (!isValidIPv4(trimmed)) return false;
+  const parts = trimmed.split('.').map(Number);
+  if (parts[0] === 10 || parts[0] === 127) return true;
+  if (parts[0] === 192 && parts[1] === 168) return true;
+  if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+  return false;
 }
 
 export function deriveSubnetBroadcast(ip: string): string {
@@ -113,12 +128,13 @@ export async function sendWakeOnLan(
   ip: string,
   wolPort = 9,
 ): Promise<{ ok: boolean }> {
-  const broadcastIp = deriveSubnetBroadcast(ip);
+  const targetIp = ip.trim();
+  const broadcastIp = isPrivateIPv4(targetIp) ? deriveSubnetBroadcast(targetIp) : targetIp;
   if (Capacitor.isNativePlatform()) {
-    return NativeDeviceControl.sendWol({ mac, broadcastIp, port: wolPort });
+    return NativeDeviceControl.sendWol({ mac, broadcastIp, targetIp, port: wolPort });
   }
   if (window.physicsDesktop?.sendWol) {
-    return window.physicsDesktop.sendWol({ mac, broadcastIp, port: wolPort });
+    return window.physicsDesktop.sendWol({ mac, broadcastIp, targetIp, port: wolPort });
   }
   throw new Error('Wake-on-LAN доступен в приложении Android и Windows.');
 }
