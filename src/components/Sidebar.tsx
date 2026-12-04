@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
+  Activity,
   Check,
+  Cloud,
   FileText,
   Folder as FolderIcon,
   LogIn,
@@ -20,12 +22,15 @@ interface SidebarProps {
   notes: Note[];
   folders: Folder[];
   scope: FilterScope;
+  activeSection: 'notes' | 'devices' | 'stats';
   themeMode: ThemeMode;
   syncStatus: SyncStatus;
   userEmail: string | null;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onSelectScope: (scope: FilterScope) => void;
+  onOpenDevices: () => void;
+  onOpenStats: () => void;
   onCreateFolder: (name: string) => Promise<void>;
   onRenameFolder: (id: string, name: string) => Promise<void>;
   onDeleteFolder: (id: string) => Promise<void>;
@@ -37,12 +42,15 @@ export function Sidebar({
   notes,
   folders,
   scope,
+  activeSection,
   themeMode,
   syncStatus,
   userEmail,
   mobileOpen,
   onCloseMobile,
   onSelectScope,
+  onOpenDevices,
+  onOpenStats,
   onCreateFolder,
   onRenameFolder,
   onDeleteFolder,
@@ -120,7 +128,7 @@ export function Sidebar({
         <div className="sidebar-scroll">
           <button
             type="button"
-            className={`nav-item ${scope.type === 'all' ? 'active' : ''}`}
+            className={`nav-item ${activeSection === 'notes' && scope.type === 'all' ? 'active' : ''}`}
             onClick={() => selectAndClose({ type: 'all' })}
           >
             <span className="nav-item-main">
@@ -132,7 +140,7 @@ export function Sidebar({
 
           <button
             type="button"
-            className={`nav-item ${scope.type === 'pinned' ? 'active' : ''}`}
+            className={`nav-item ${activeSection === 'notes' && scope.type === 'pinned' ? 'active' : ''}`}
             onClick={() => selectAndClose({ type: 'pinned' })}
           >
             <span className="nav-item-main">
@@ -141,6 +149,38 @@ export function Sidebar({
             </span>
             <span className="nav-count">{pinnedCount}</span>
           </button>
+
+          <div className="sidebar-section">
+            <div className="sidebar-section-header">
+              <span>Система</span>
+            </div>
+            <button
+              type="button"
+              className={`nav-item ${activeSection === 'devices' ? 'active' : ''}`}
+              onClick={() => {
+                onOpenDevices();
+                onCloseMobile();
+              }}
+            >
+              <span className="nav-item-main">
+                <Cloud size={15} />
+                <span className="nav-item-label">Управление устройствами</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`nav-item ${activeSection === 'stats' ? 'active' : ''}`}
+              onClick={() => {
+                onOpenStats();
+                onCloseMobile();
+              }}
+            >
+              <span className="nav-item-main">
+                <Activity size={15} />
+                <span className="nav-item-label">Статистика</span>
+              </span>
+            </button>
+          </div>
 
           <div className="sidebar-section">
             <div className="sidebar-section-header">

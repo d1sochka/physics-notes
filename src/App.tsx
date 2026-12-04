@@ -2,23 +2,31 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { BottomNav } from './components/BottomNav';
+import { DevicesPage } from './components/DevicesPage';
+import { MenuPage } from './components/MenuPage';
 import { MobileTopBar } from './components/MobileTopBar';
 import { NoteEditor } from './components/NoteEditor';
 import { NotesList } from './components/NotesList';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
+import { StatsPage } from './components/StatsPage';
+import { useDevicesStore } from './hooks/useDevicesStore';
 import { useNotesStore } from './hooks/useNotesStore';
 import { useTheme } from './hooks/useTheme';
 import type { FilterScope } from './types/notes';
 import { filterAndSortNotes } from './utils/notes';
 
+type AppPage = 'notes' | 'menu' | 'devices' | 'stats';
+
 export function App() {
   const store = useNotesStore();
+  const devicesStore = useDevicesStore();
   const { mode: themeMode, setMode: setThemeMode, cycleTheme } = useTheme();
 
   const [scope, setScope] = useState<FilterScope>({ type: 'all' });
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [activePage, setActivePage] = useState<AppPage>('notes');
   const [mobileEditing, setMobileEditing] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -28,12 +36,14 @@ export function App() {
     settingsOpen,
     mobileSidebarOpen,
     mobileEditing,
+    activePage,
     triggerSync: store.triggerSync,
   });
   uiStateRef.current = {
     settingsOpen,
     mobileSidebarOpen,
     mobileEditing,
+    activePage,
     triggerSync: store.triggerSync,
   };
 
@@ -47,8 +57,12 @@ export function App() {
         setSettingsOpen(false);
       } else if (state.mobileSidebarOpen) {
         setMobileSidebarOpen(false);
-      } else if (state.mobileEditing) {
+      } else if (state.activePage === 'devices' || state.activePage === 'stats') {
+        setActivePage('menu');
+      } else if (state.activePage === 'notes' && state.mobileEditing) {
         setMobileEditing(false);
+      } else if (state.activePage === 'menu') {
+        setActivePage('notes');
       } else {
         void CapApp.exitApp();
       }
@@ -89,6 +103,7 @@ export function App() {
     const defaultFolderId = scope.type === 'folder' ? scope.folderId : null;
     const created = await store.createNote(defaultFolderId);
     setSelectedNoteId(created.id);
+    setActivePage('notes');
     setMobileEditing(true);
   };
 
@@ -98,6 +113,7 @@ export function App() {
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setActivePage('notes');
         searchInputRef.current?.focus();
         searchInputRef.current?.select();
       } else if (mod && e.key.toLowerCase() === 'n') {
@@ -127,8 +143,19 @@ export function App() {
     );
   }
 
+  const sidebarSection: 'notes' | 'devices' | 'stats' =
+    activePage === 'devices' ? 'devices' : activePage === 'stats' ? 'stats' : 'notes';
+
+  const shellClasses = [
+    'app-shell',
+    mobileEditing && activePage === 'notes' ? 'mobile-editing' : '',
+    activePage !== 'notes' ? `page-${activePage}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <div className={`app-shell ${mobileEditing ? 'mobile-editing' : ''}`}>
+    <div className={shellClasses}>
       <MobileTopBar
         syncStatus={store.syncStatus}
         syncError={store.syncError}
@@ -136,12 +163,14 @@ export function App() {
         userEmail={store.user?.email ?? null}
         onSyncClick={handleSyncBadgeClick}
         onOpenSettings={() => setSettingsOpen(true)}
+        onToggleSidebar={() => setMobileSidebarOpen((prev) => !prev)}
       />
 
       <Sidebar
         notes={store.notes}
         folders={store.folders}
         scope={scope}
+        activeSection={sidebarSection}
         themeMode={themeMode}
         syncStatus={store.syncStatus}
         userEmail={store.user?.email ?? null}
@@ -149,8 +178,11 @@ export function App() {
         onCloseMobile={() => setMobileSidebarOpen(false)}
         onSelectScope={(nextScope) => {
           setScope(nextScope);
+          setActivePage('notes');
           setMobileEditing(false);
         }}
+        onOpenDevices={() => setActivePage('devices')}
+        onOpenStats={() => setActivePage('stats')}
         onCreateFolder={async (name) => {
           await store.createFolder(name);
         }}
@@ -160,53 +192,99 @@ export function App() {
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      <NotesList
-        notes={visibleNotes}
-        folders={store.folders}
-        scope={scope}
-        selectedNoteId={selectedNoteId}
-        searchQuery={searchQuery}
-        searchInputRef={searchInputRef}
-        onSearchChange={setSearchQuery}
-        onSelectNote={(id) => {
-          setSelectedNoteId(id);
-          setMobileEditing(true);
-        }}
-        onCreateNote={() => void handleCreateNote()}
-      />
+      {activePage === 'menu' && (
+        <MenuPage
+          searchQuery={searchQuery}
+          onSearchChange={(q) => {
+            setSearchQuery(q);
+            if (q.trim()) {
+              setActivePage('notes');
+              setMobileEditing(false);
+            }
+          }}
+          onOpenDevices={() => setActivePage('devices')}
+          onOpenStats={() => setActivePage('stats')}
+          onOpenFolders={() => setMobileSidebarOpen(true)}
+        />
+      )}
 
-      <NoteEditor
-        note={activeNote}
-        folders={store.folders}
-        syncStatus={store.syncStatus}
-        syncError={store.syncError}
-        isAuthenticated={Boolean(store.user)}
-        onBackMobile={() => setMobileEditing(false)}
-        onUpdateNote={(id, patch) => void store.updateNote(id, patch)}
-        onSaveNote={store.triggerSync}
-        onDeleteNote={(id) => {
-          void store.deleteNote(id);
-          setMobileEditing(false);
-        }}
-        onTogglePin={(id) => void store.togglePinNote(id)}
-        onSelectTag={(tag) => {
-          setScope({ type: 'tag', tag });
-          setMobileEditing(false);
-        }}
-        onSyncClick={handleSyncBadgeClick}
-        onOpenAuth={() => setSettingsOpen(true)}
-      />
+      {activePage === 'devices' && (
+        <DevicesPage
+          devices={devicesStore.devices}
+          logs={devicesStore.logs}
+          onConnectDevice={devicesStore.connectDevice}
+          onRefreshDevice={devicesStore.pingAndUpdate}
+          onUpdateDevice={devicesStore.updateDevice}
+          onRemoveDevice={devicesStore.removeDevice}
+          onPowerOn={devicesStore.powerOnDevice}
+          onSendAction={devicesStore.sendAction}
+          onSaveTimer={devicesStore.saveShutdownTimer}
+          onClearTimer={devicesStore.clearShutdownTimer}
+        />
+      )}
+
+      {activePage === 'stats' && (
+        <StatsPage
+          notes={store.notes}
+          folders={store.folders}
+          devices={devicesStore.devices}
+          onBack={() => setActivePage('menu')}
+        />
+      )}
+
+      {activePage === 'notes' && (
+        <>
+          <NotesList
+            notes={visibleNotes}
+            folders={store.folders}
+            scope={scope}
+            selectedNoteId={selectedNoteId}
+            searchQuery={searchQuery}
+            searchInputRef={searchInputRef}
+            onSearchChange={setSearchQuery}
+            onSelectNote={(id) => {
+              setSelectedNoteId(id);
+              setMobileEditing(true);
+            }}
+            onCreateNote={() => void handleCreateNote()}
+          />
+
+          <NoteEditor
+            note={activeNote}
+            folders={store.folders}
+            syncStatus={store.syncStatus}
+            syncError={store.syncError}
+            isAuthenticated={Boolean(store.user)}
+            onBackMobile={() => setMobileEditing(false)}
+            onUpdateNote={(id, patch) => void store.updateNote(id, patch)}
+            onSaveNote={store.triggerSync}
+            onDeleteNote={(id) => {
+              void store.deleteNote(id);
+              setMobileEditing(false);
+            }}
+            onTogglePin={(id) => void store.togglePinNote(id)}
+            onSelectTag={(tag) => {
+              setScope({ type: 'tag', tag });
+              setMobileEditing(false);
+            }}
+            onSyncClick={handleSyncBadgeClick}
+            onOpenAuth={() => setSettingsOpen(true)}
+          />
+        </>
+      )}
 
       <BottomNav
-        sidebarOpen={mobileSidebarOpen}
+        activeTab={activePage === 'notes' ? 'notes' : 'menu'}
         settingsOpen={settingsOpen}
-        onToggleFolders={() => {
+        onSelectMenu={() => {
           setSettingsOpen(false);
-          setMobileSidebarOpen((prev) => !prev);
+          setMobileSidebarOpen(false);
+          setActivePage('menu');
         }}
         onSelectNotes={() => {
-          setMobileSidebarOpen(false);
           setSettingsOpen(false);
+          setMobileSidebarOpen(false);
+          setActivePage('notes');
           setMobileEditing(false);
         }}
         onOpenSettings={() => {

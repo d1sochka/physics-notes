@@ -1,37 +1,34 @@
 import { FileText, LayoutGrid, Settings } from 'lucide-react';
 
 interface BottomNavProps {
-  sidebarOpen: boolean;
+  activeTab: 'menu' | 'notes';
   settingsOpen: boolean;
-  onToggleFolders: () => void;
+  onSelectMenu: () => void;
   onSelectNotes: () => void;
   onOpenSettings: () => void;
 }
 
 export function BottomNav({
-  sidebarOpen,
+  activeTab,
   settingsOpen,
-  onToggleFolders,
+  onSelectMenu,
   onSelectNotes,
   onOpenSettings,
 }: BottomNavProps) {
-  const isFolders = sidebarOpen && !settingsOpen;
-  const isNotes = !sidebarOpen && !settingsOpen;
-
   return (
     <nav className="mobile-bottom-nav" aria-label="Навигация">
       <button
         type="button"
-        className={`bottom-nav-btn ${isFolders ? 'active' : ''}`}
-        onClick={onToggleFolders}
-        aria-label="Папки и теги"
+        className={`bottom-nav-btn ${!settingsOpen && activeTab === 'menu' ? 'active' : ''}`}
+        onClick={onSelectMenu}
+        aria-label="Меню"
       >
-        <LayoutGrid size={21} strokeWidth={1.8} />
+        <LayoutGrid size={21} strokeWidth={1.9} />
       </button>
 
       <button
         type="button"
-        className={`bottom-nav-btn ${isNotes ? 'active' : ''}`}
+        className={`bottom-nav-btn ${!settingsOpen && activeTab === 'notes' ? 'active' : ''}`}
         onClick={onSelectNotes}
         aria-label="Заметки"
       >

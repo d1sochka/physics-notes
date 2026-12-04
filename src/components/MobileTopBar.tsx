@@ -8,11 +8,12 @@ interface MobileTopBarProps {
   userEmail: string | null;
   onSyncClick: () => void;
   onOpenSettings: () => void;
+  onToggleSidebar: () => void;
 }
 
 const SYNC_LABELS: Record<SyncStatus, string> = {
   local: 'Локально',
-  syncing: 'Синхронизация',
+  syncing: 'Синхр.',
   synced: 'Успешно',
   offline: 'Оффлайн',
   error: 'Ошибка',
@@ -25,6 +26,7 @@ export function MobileTopBar({
   userEmail,
   onSyncClick,
   onOpenSettings,
+  onToggleSidebar,
 }: MobileTopBarProps) {
   const initial = userEmail ? userEmail[0].toUpperCase() : null;
 
@@ -58,15 +60,29 @@ export function MobileTopBar({
         )}
       </div>
 
-      <button
-        type="button"
-        className="mobile-avatar-btn"
-        onClick={onOpenSettings}
-        aria-label="Профиль и настройки"
-        title={userEmail ?? 'Войти в аккаунт'}
-      >
-        {initial ? <span>{initial}</span> : <User size={16} />}
-      </button>
+      <div className="mobile-top-right">
+        <button
+          type="button"
+          className={`mobile-avatar-btn ${isAuthenticated ? 'is-online' : ''}`}
+          onClick={onOpenSettings}
+          aria-label="Профиль и настройки"
+          title={userEmail ?? 'Войти в аккаунт'}
+        >
+          {initial ? <span>{initial}</span> : <User size={16} />}
+          {isAuthenticated && <span className="mobile-avatar-dot" />}
+        </button>
+
+        <button
+          type="button"
+          className="mobile-menu-lines-btn"
+          onClick={onToggleSidebar}
+          aria-label="Папки и теги"
+        >
+          <span className="menu-line line-1" />
+          <span className="menu-line line-2" />
+          <span className="menu-line line-3" />
+        </button>
+      </div>
     </header>
   );
 }
