@@ -104,8 +104,8 @@ export function Sidebar({
       <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
         <div className="sidebar-header">
           <div className="brand">
-            <span className="brand-dot" />
-            <span>Mars Notes</span>
+            <img src="./logo.png" alt="" className="brand-logo" />
+            <span>Physics Notes</span>
           </div>
           <button
             type="button"

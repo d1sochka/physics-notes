@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import type { ThemeMode } from '../types/notes';
 
-const THEME_STORAGE_KEY = 'mars_notes_theme';
+const THEME_STORAGE_KEY = 'physics_notes_theme';
 
 function getSystemTheme(): 'light' | 'dark' {
   if (typeof window !== 'undefined' && window.matchMedia) {

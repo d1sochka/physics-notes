@@ -1,4 +1,4 @@
--- Mars Notes: Supabase Cloud Sync Schema
+-- Physics Notes: Supabase Cloud Sync Schema
 -- Run this script once in your Supabase SQL Editor.
 
 -- Enable UUID extension if not already enabled

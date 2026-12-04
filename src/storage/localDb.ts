@@ -2,7 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { Folder, Note } from '../types/notes';
 import { extractTags, generateId } from '../utils/notes';
 
-interface MarsNotesDB extends DBSchema {
+interface PhysicsNotesDB extends DBSchema {
   notes: {
     key: string;
     value: Note;
@@ -19,14 +19,14 @@ interface MarsNotesDB extends DBSchema {
   };
 }
 
-const DB_NAME = 'mars-notes-db';
+const DB_NAME = 'physics-notes-db';
 const DB_VERSION = 1;
 
-let dbPromise: Promise<IDBPDatabase<MarsNotesDB>> | null = null;
+let dbPromise: Promise<IDBPDatabase<PhysicsNotesDB>> | null = null;
 
-function getDb(): Promise<IDBPDatabase<MarsNotesDB>> {
+function getDb(): Promise<IDBPDatabase<PhysicsNotesDB>> {
   if (!dbPromise) {
-    dbPromise = openDB<MarsNotesDB>(DB_NAME, DB_VERSION, {
+    dbPromise = openDB<PhysicsNotesDB>(DB_NAME, DB_VERSION, {
       upgrade(db) {
         if (!db.objectStoreNames.contains('notes')) {
           const notesStore = db.createObjectStore('notes', { keyPath: 'id' });
@@ -121,7 +121,7 @@ export async function seedInitialDataIfEmpty(): Promise<void> {
     syncPending: true,
   };
 
-  const welcomeContent = `Добро пожаловать в **Mars Notes** — минималистичные заметки с синхронизацией между ПК и Android.
+  const welcomeContent = `Добро пожаловать в **Physics Notes** — минималистичные заметки с синхронизацией между ПК и Android.
 
 ### Возможности
 - **Markdown** с режимами редактирования, предпросмотра и раздельного экрана

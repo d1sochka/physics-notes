@@ -11,7 +11,8 @@ function createWindow() {
     minWidth: 720,
     minHeight: 500,
     autoHideMenuBar: true,
-    title: 'Mars Notes',
+    title: 'Physics Notes',
+    icon: path.join(__dirname, '..', 'build', 'icon.ico'),
     backgroundColor: '#111113',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

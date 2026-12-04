@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'app.marsnotes.mobile',
-  appName: 'Mars Notes',
+  appId: 'app.physics.mobile',
+  appName: 'Physics Notes',
   webDir: 'dist',
   server: {
     androidScheme: 'https',

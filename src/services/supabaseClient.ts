@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { SupabaseConfig } from '../types/notes';
 
-const CONFIG_STORAGE_KEY = 'mars_notes_supabase_config';
+const CONFIG_STORAGE_KEY = 'physics_notes_supabase_config';
 
 let cachedClient: SupabaseClient | null = null;
 let cachedKey = '';

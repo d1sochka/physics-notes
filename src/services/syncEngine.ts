@@ -204,7 +204,7 @@ export function subscribeToRealtimeSync(
   onRemoteUpdate: () => void,
 ): () => void {
   const channel: RealtimeChannel = client
-    .channel(`mars-sync-${userId}`)
+    .channel(`physics-sync-${userId}`)
     .on(
       'postgres_changes',
       {

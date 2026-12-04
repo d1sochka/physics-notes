@@ -1,5 +1,5 @@
 const { contextBridge } = require('electron');
 
-contextBridge.exposeInMainWorld('marsDesktop', {
+contextBridge.exposeInMainWorld('physicsDesktop', {
   platform: process.platform,
 });
