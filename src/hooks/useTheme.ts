@@ -18,7 +18,7 @@ export function useTheme() {
     if (saved === 'light' || saved === 'dark' || saved === 'system') {
       return saved;
     }
-    return 'system';
+    return 'dark';
   });
 
   const [systemTheme, setSystemTheme] = useState<'light' | 'dark'>(getSystemTheme);
@@ -41,7 +41,7 @@ export function useTheme() {
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', resolvedTheme === 'dark' ? '#111113' : '#fafafa');
+      metaTheme.setAttribute('content', resolvedTheme === 'dark' ? '#050506' : '#fafafa');
     }
 
     if (Capacitor.isNativePlatform()) {
@@ -50,7 +50,7 @@ export function useTheme() {
         style: resolvedTheme === 'dark' ? Style.Dark : Style.Light,
       }).catch(() => {});
       void StatusBar.setBackgroundColor({
-        color: resolvedTheme === 'dark' ? '#111113' : '#fafafa',
+        color: resolvedTheme === 'dark' ? '#050506' : '#fafafa',
       }).catch(() => {});
     }
   }, [mode, resolvedTheme]);

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { ChevronDown, ChevronUp, LogOut, MailCheck, RefreshCw, X } from 'lucide-react';
-import type { SupabaseConfig, SyncStatus } from '../types/notes';
+import type { SupabaseConfig, SyncStatus, ThemeMode } from '../types/notes';
 import { formatAuthError } from '../utils/authConfirmation';
 
 interface SettingsModalProps {
@@ -11,6 +11,8 @@ interface SettingsModalProps {
   syncStatus: SyncStatus;
   syncError: string | null;
   lastSyncedAt: string | null;
+  themeMode: ThemeMode;
+  onChangeTheme: (mode: ThemeMode) => void;
   onClose: () => void;
   onSaveConfig: (config: SupabaseConfig) => void;
   onDisconnectConfig: () => Promise<void>;
@@ -31,6 +33,8 @@ export function SettingsModal({
   syncStatus,
   syncError,
   lastSyncedAt,
+  themeMode,
+  onChangeTheme,
   onClose,
   onSaveConfig,
   onDisconnectConfig,
@@ -363,6 +367,35 @@ export function SettingsModal({
             {feedback.text}
           </div>
         )}
+
+        <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+          <div className="field-label" style={{ marginBottom: 8 }}>
+            Тема оформления
+          </div>
+          <div className="segmented">
+            <button
+              type="button"
+              className={`segmented-btn ${themeMode === 'dark' ? 'active' : ''}`}
+              onClick={() => onChangeTheme('dark')}
+            >
+              Тёмная
+            </button>
+            <button
+              type="button"
+              className={`segmented-btn ${themeMode === 'light' ? 'active' : ''}`}
+              onClick={() => onChangeTheme('light')}
+            >
+              Светлая
+            </button>
+            <button
+              type="button"
+              className={`segmented-btn ${themeMode === 'system' ? 'active' : ''}`}
+              onClick={() => onChangeTheme('system')}
+            >
+              Система
+            </button>
+          </div>
+        </div>
 
         <div>
           <button

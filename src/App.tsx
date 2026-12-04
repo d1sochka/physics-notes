@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { BottomNav } from './components/BottomNav';
 import { NoteEditor } from './components/NoteEditor';
 import { NotesList } from './components/NotesList';
 import { SettingsModal } from './components/SettingsModal';
@@ -12,7 +13,7 @@ import { filterAndSortNotes } from './utils/notes';
 
 export function App() {
   const store = useNotesStore();
-  const { mode: themeMode, cycleTheme } = useTheme();
+  const { mode: themeMode, setMode: setThemeMode, cycleTheme } = useTheme();
 
   const [scope, setScope] = useState<FilterScope>({ type: 'all' });
   const [searchQuery, setSearchQuery] = useState('');
@@ -164,7 +165,6 @@ export function App() {
           setMobileEditing(true);
         }}
         onCreateNote={() => void handleCreateNote()}
-        onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
         onSyncClick={handleSyncBadgeClick}
         onOpenAuth={() => setSettingsOpen(true)}
       />
@@ -191,6 +191,31 @@ export function App() {
         onOpenAuth={() => setSettingsOpen(true)}
       />
 
+      <BottomNav
+        scope={scope}
+        sidebarOpen={mobileSidebarOpen}
+        settingsOpen={settingsOpen}
+        syncStatus={store.syncStatus}
+        onSelectAll={() => {
+          setScope({ type: 'all' });
+          setMobileSidebarOpen(false);
+          setSettingsOpen(false);
+        }}
+        onToggleFolders={() => {
+          setSettingsOpen(false);
+          setMobileSidebarOpen((prev) => !prev);
+        }}
+        onSelectPinned={() => {
+          setScope({ type: 'pinned' });
+          setMobileSidebarOpen(false);
+          setSettingsOpen(false);
+        }}
+        onOpenSettings={() => {
+          setMobileSidebarOpen(false);
+          setSettingsOpen(true);
+        }}
+      />
+
       <SettingsModal
         open={settingsOpen}
         config={store.supabaseConfig}
@@ -198,6 +223,8 @@ export function App() {
         syncStatus={store.syncStatus}
         syncError={store.syncError}
         lastSyncedAt={store.lastSyncedAt}
+        themeMode={themeMode}
+        onChangeTheme={setThemeMode}
         onClose={() => setSettingsOpen(false)}
         onSaveConfig={store.configureSupabase}
         onDisconnectConfig={store.disconnectSupabase}

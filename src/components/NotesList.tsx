@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { LogIn, Menu, Pin, Plus, Search, X } from 'lucide-react';
+import { LogIn, Pin, Plus, Search, X } from 'lucide-react';
 import type { FilterScope, Folder, Note, SyncStatus } from '../types/notes';
 import { deriveNoteTitle, formatRelativeTime, getNoteExcerpt } from '../utils/notes';
 import { SyncBadge } from './SyncBadge';
@@ -16,7 +16,6 @@ interface NotesListProps {
   onSearchChange: (q: string) => void;
   onSelectNote: (id: string) => void;
   onCreateNote: () => void;
-  onOpenMobileSidebar: () => void;
   onSyncClick: () => void;
   onOpenAuth: () => void;
 }
@@ -33,7 +32,6 @@ export function NotesList({
   onSearchChange,
   onSelectNote,
   onCreateNote,
-  onOpenMobileSidebar,
   onSyncClick,
   onOpenAuth,
 }: NotesListProps) {
@@ -56,19 +54,12 @@ export function NotesList({
     <section className="notes-list-pane">
       <div className="notes-list-header">
         <div className="notes-list-top-row">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-            <button
-              type="button"
-              className="icon-btn mobile-only"
-              onClick={onOpenMobileSidebar}
-              aria-label="Открыть меню"
-            >
-              <Menu size={18} />
-            </button>
-            <span className="pane-title">{scopeTitle}</span>
+          <div className="mobile-brand-header mobile-only">
+            <img src="./logo.png" alt="Physics Notes" className="mobile-brand-logo" />
           </div>
+          <span className="pane-title desktop-only">{scopeTitle}</span>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
             <span className="mobile-only">
               {isAuthenticated ? (
                 <SyncBadge status={syncStatus} onClick={onSyncClick} />
@@ -84,13 +75,15 @@ export function NotesList({
               className="primary-btn"
               onClick={onCreateNote}
               title="Новая заметка (Ctrl+N)"
-              style={{ padding: '6px 10px' }}
+              style={{ padding: '6px 11px' }}
             >
               <Plus size={15} />
               <span>Новая</span>
             </button>
           </div>
         </div>
+
+        <h1 className="mobile-scope-heading mobile-only">{scopeTitle}</h1>
 
         <div className="search-box">
           <Search size={14} className="search-icon" />
@@ -143,7 +136,7 @@ export function NotesList({
                     {deriveNoteTitle(note.title, note.content)}
                   </span>
                   {note.pinned && (
-                    <Pin size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                    <Pin size={12} style={{ color: 'var(--accent)', flexShrink: 0 }} />
                   )}
                 </div>
 
