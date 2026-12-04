@@ -120,8 +120,9 @@ public class DeviceControlPlugin extends Plugin {
         int port = call.getInt("port", 51820);
         String action = call.getString("action", "").trim();
         int delaySeconds = call.getInt("delaySeconds", 0);
+        String bodyJson = call.getString("bodyJson", "");
 
-        if (host.isEmpty() || action.isEmpty()) {
+        if (host.isEmpty() || (action.isEmpty() && bodyJson.isEmpty())) {
             call.reject("Host and action are required");
             return;
         }
@@ -137,12 +138,18 @@ public class DeviceControlPlugin extends Plugin {
                 conn.setDoOutput(true);
                 conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
 
-                JSObject payload = new JSObject();
-                payload.put("action", action);
-                payload.put("delaySeconds", delaySeconds);
+                String payloadStr;
+                if (bodyJson != null && !bodyJson.isEmpty()) {
+                    payloadStr = bodyJson;
+                } else {
+                    JSObject payload = new JSObject();
+                    payload.put("action", action);
+                    payload.put("delaySeconds", delaySeconds);
+                    payloadStr = payload.toString();
+                }
 
                 try (OutputStream os = conn.getOutputStream()) {
-                    os.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+                    os.write(payloadStr.getBytes(StandardCharsets.UTF_8));
                 }
 
                 int code = conn.getResponseCode();

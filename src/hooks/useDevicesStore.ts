@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   formatTimerLabel,
+  formatUptimeSeconds,
   isValidIPv4,
   isValidMac,
   isValidPort,
   pingDeviceTcp,
+  queryAgentStatus,
   sendDeviceCommand,
   sendWakeOnLan,
 } from '../services/deviceControl';
@@ -66,13 +68,31 @@ export function useDevicesStore() {
       const res = await pingDeviceTcp(device.ip, device.port);
       const now = new Date().toISOString();
 
+      let uptimeText = device.uptimeText;
+      let resolvedName = device.name;
+      if (res.online && device.secret?.trim()) {
+        const status = await queryAgentStatus(device.ip, device.port, device.secret).catch(
+          () => null,
+        );
+        if (status?.ok) {
+          if (typeof status.uptimeSec === 'number') {
+            uptimeText = formatUptimeSeconds(status.uptimeSec);
+          }
+          if (status.pcName && (device.name === 'HOME-PC' || device.name.startsWith('PC-'))) {
+            resolvedName = status.pcName;
+          }
+        }
+      }
+
       setDevices((prev) =>
         prev.map((d) =>
           d.id === device.id
             ? {
                 ...d,
+                name: resolvedName,
                 online: res.online,
                 latencyMs: res.online ? res.latencyMs : null,
+                uptimeText: res.online ? uptimeText : null,
                 protocol: res.protocol,
                 lastCheckedAt: now,
               }
@@ -148,7 +168,7 @@ export function useDevicesStore() {
   const updateDevice = useCallback(
     (
       id: string,
-      patch: Partial<Pick<ManagedDevice, 'name' | 'ip' | 'port' | 'mac' | 'wolPort'>>,
+      patch: Partial<Pick<ManagedDevice, 'name' | 'ip' | 'port' | 'mac' | 'wolPort' | 'secret'>>,
     ) => {
       setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
     },
@@ -189,9 +209,19 @@ export function useDevicesStore() {
 
       try {
         const delaySeconds = delayMinutes ? delayMinutes * 60 : 0;
-        const res = await sendDeviceCommand(device.ip, device.port, action, delaySeconds);
+        const res = await sendDeviceCommand(
+          device.ip,
+          device.port,
+          action,
+          delaySeconds,
+          device.secret || '',
+        );
         if (res.ok) {
           appendLog(device.id, `Команда: ${labels[action]} отправлена`, 'success');
+        } else if (res.statusCode === 400 || res.statusCode === 401) {
+          const authMsg = 'Ошибка авторизации агента: проверьте секретный ключ в настройках устройства.';
+          appendLog(device.id, authMsg, 'danger');
+          throw new Error(authMsg);
         } else {
           appendLog(
             device.id,
@@ -222,7 +252,13 @@ export function useDevicesStore() {
         'warning',
       );
       // Try sending timer command to PC agent if reachable
-      await sendDeviceCommand(device.ip, device.port, 'timer', minutes * 60).catch(() => {});
+      await sendDeviceCommand(
+        device.ip,
+        device.port,
+        'timer',
+        minutes * 60,
+        device.secret || '',
+      ).catch(() => {});
     },
     [appendLog],
   );
@@ -235,6 +271,9 @@ export function useDevicesStore() {
         ),
       );
       appendLog(device.id, 'Таймер выключения отменён', 'neutral');
+      void sendDeviceCommand(device.ip, device.port, 'timer', 0, device.secret || '').catch(
+        () => {},
+      );
     },
     [appendLog],
   );

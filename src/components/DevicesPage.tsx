@@ -22,7 +22,7 @@ interface DevicesPageProps {
   onRefreshDevice: (device: ManagedDevice) => Promise<unknown>;
   onUpdateDevice: (
     id: string,
-    patch: Partial<Pick<ManagedDevice, 'name' | 'ip' | 'port' | 'mac' | 'wolPort'>>,
+    patch: Partial<Pick<ManagedDevice, 'name' | 'ip' | 'port' | 'mac' | 'wolPort' | 'secret'>>,
   ) => void;
   onRemoveDevice: (id: string) => void;
   onPowerOn: (device: ManagedDevice) => Promise<void>;

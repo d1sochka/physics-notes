@@ -86,8 +86,8 @@ ipcMain.handle('device:wol', async (_event, { mac, broadcastIp = '255.255.255.25
   });
 });
 
-ipcMain.handle('device:command', async (_event, { host, port, action, delaySeconds = 0 }) => {
-  const body = JSON.stringify({ action, delaySeconds });
+ipcMain.handle('device:command', async (_event, { host, port, action, delaySeconds = 0, bodyJson = '' }) => {
+  const body = bodyJson ? String(bodyJson) : JSON.stringify({ action, delaySeconds });
   return new Promise((resolve, reject) => {
     const req = http.request(
       {

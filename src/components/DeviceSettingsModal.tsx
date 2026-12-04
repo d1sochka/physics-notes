@@ -7,7 +7,7 @@ interface DeviceSettingsModalProps {
   device: ManagedDevice | null;
   onClose: () => void;
   onSave: (
-    patch: Partial<Pick<ManagedDevice, 'name' | 'ip' | 'port' | 'mac' | 'wolPort'>>,
+    patch: Partial<Pick<ManagedDevice, 'name' | 'ip' | 'port' | 'mac' | 'wolPort' | 'secret'>>,
   ) => void;
   onDelete: () => void;
 }
@@ -23,6 +23,7 @@ export function DeviceSettingsModal({
   const [port, setPort] = useState('');
   const [mac, setMac] = useState('');
   const [wolPort, setWolPort] = useState('9');
+  const [secret, setSecret] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,6 +33,7 @@ export function DeviceSettingsModal({
     setPort(String(device.port));
     setMac(device.mac);
     setWolPort(String(device.wolPort || 9));
+    setSecret(device.secret || '');
     setError(null);
   }, [device]);
 
@@ -64,6 +66,7 @@ export function DeviceSettingsModal({
       port: Number(port),
       mac: mac.trim().toUpperCase(),
       wolPort: isValidPort(wolPort) ? Number(wolPort) : 9,
+      secret: secret.trim(),
     });
   };
 
@@ -131,6 +134,17 @@ export function DeviceSettingsModal({
                 onChange={(e) => setWolPort(e.target.value)}
               />
             </div>
+          </div>
+
+          <div className="field-group">
+            <label className="field-label">Секретный ключ агента (HMAC)</label>
+            <input
+              type="text"
+              className="text-input"
+              placeholder="secret из config.json (если используется pc-agent)"
+              value={secret}
+              onChange={(e) => setSecret(e.target.value)}
+            />
           </div>
 
           {error && <div className="error-text">{error}</div>}

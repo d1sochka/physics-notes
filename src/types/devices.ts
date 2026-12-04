@@ -9,6 +9,7 @@ export interface ManagedDevice {
   port: number;
   mac: string;
   wolPort: number;
+  secret?: string;
   online: boolean;
   latencyMs: number | null;
   uptimeText: string | null;

@@ -25,8 +25,9 @@ interface DeviceControlBridge {
   sendCommand(opts: {
     host: string;
     port: number;
-    action: DeviceAction;
+    action: DeviceAction | 'status';
     delaySeconds?: number;
+    bodyJson?: string;
   }): Promise<CommandResult>;
 }
 
@@ -88,6 +89,78 @@ export function formatTimerLabel(minutes: number): string {
   return `${minutes} минут`;
 }
 
+export function formatUptimeSeconds(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const hrs = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  if (hrs > 0) return `${hrs}ч. ${mins}м.`;
+  return `${mins}м.`;
+}
+
+function generateNonce(): string {
+  const bytes = new Uint8Array(8);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function computeAgentSignature(
+  secret: string,
+  cmd: string,
+  ts: number,
+  nonce: string,
+  delaySec?: number,
+): Promise<string> {
+  const base = delaySec !== undefined ? `${cmd}|${ts}|${nonce}|${delaySec}` : `${cmd}|${ts}|${nonce}`;
+  const enc = new TextEncoder();
+  const key = await globalThis.crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const sigBuf = await globalThis.crypto.subtle.sign('HMAC', key, enc.encode(base));
+  return Array.from(new Uint8Array(sigBuf), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function mapActionToAgentCmd(
+  action: DeviceAction | 'status',
+  delaySeconds = 0,
+): { cmd: string; delaySec?: number } {
+  switch (action) {
+    case 'status':
+      return { cmd: 'status' };
+    case 'shutdown':
+      return { cmd: 'shutdown' };
+    case 'restart':
+      return { cmd: 'reboot' };
+    case 'sleep':
+      return { cmd: 'sleep' };
+    case 'lock':
+      return { cmd: 'lock' };
+    case 'timer':
+      return delaySeconds > 0
+        ? { cmd: 'schedule_shutdown', delaySec: Math.max(10, Math.floor(delaySeconds)) }
+        : { cmd: 'cancel_shutdown' };
+  }
+}
+
+export async function buildSignedAgentPayload(
+  secret: string,
+  action: DeviceAction | 'status',
+  delaySeconds = 0,
+): Promise<string> {
+  const { cmd, delaySec } = mapActionToAgentCmd(action, delaySeconds);
+  const ts = Math.floor(Date.now() / 1000);
+  const nonce = generateNonce();
+  const sig = await computeAgentSignature(secret, cmd, ts, nonce, delaySec);
+  const payload: Record<string, unknown> = { cmd, ts, nonce, sig };
+  if (delaySec !== undefined) {
+    payload.delay_sec = delaySec;
+  }
+  return JSON.stringify(payload);
+}
+
 export async function pingDeviceTcp(
   host: string,
   port: number,
@@ -142,20 +215,61 @@ export async function sendWakeOnLan(
 export async function sendDeviceCommand(
   host: string,
   port: number,
-  action: DeviceAction,
+  action: DeviceAction | 'status',
   delaySeconds = 0,
+  secret = '',
 ): Promise<CommandResult> {
+  const trimmedSecret = secret.trim();
+  const bodyJson = trimmedSecret
+    ? await buildSignedAgentPayload(trimmedSecret, action, delaySeconds)
+    : '';
+
   if (Capacitor.isNativePlatform()) {
-    return NativeDeviceControl.sendCommand({ host, port, action, delaySeconds });
+    return NativeDeviceControl.sendCommand({ host, port, action, delaySeconds, bodyJson });
   }
   if (window.physicsDesktop?.sendCommand) {
-    return window.physicsDesktop.sendCommand({ host, port, action, delaySeconds });
+    return window.physicsDesktop.sendCommand({ host, port, action, delaySeconds, bodyJson });
   }
 
   const res = await fetch(`http://${host}:${port}/api/command`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, delaySeconds }),
+    body: bodyJson || JSON.stringify({ action, delaySeconds }),
   });
-  return { ok: res.ok, statusCode: res.status };
+  const body = await res.text().catch(() => '');
+  return { ok: res.ok, statusCode: res.status, body };
+}
+
+export interface AgentStatusResponse {
+  ok: boolean;
+  pcName?: string;
+  uptimeSec?: number;
+  shutdownInSec?: number | null;
+}
+
+export async function queryAgentStatus(
+  host: string,
+  port: number,
+  secret: string,
+): Promise<AgentStatusResponse> {
+  if (!secret.trim()) return { ok: false };
+  const res = await sendDeviceCommand(host, port, 'status', 0, secret);
+  if (!res.ok || !res.body) return { ok: false };
+  try {
+    const parsed = JSON.parse(res.body) as {
+      ok?: boolean;
+      pc_name?: string;
+      uptime_sec?: number;
+      shutdown_in_sec?: number | null;
+    };
+    return {
+      ok: Boolean(parsed.ok),
+      pcName: parsed.pc_name,
+      uptimeSec: typeof parsed.uptime_sec === 'number' ? parsed.uptime_sec : undefined,
+      shutdownInSec:
+        typeof parsed.shutdown_in_sec === 'number' ? parsed.shutdown_in_sec : null,
+    };
+  } catch {
+    return { ok: false };
+  }
 }
