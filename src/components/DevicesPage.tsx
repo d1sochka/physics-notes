@@ -46,6 +46,7 @@ export function DevicesPage({
   const [ipInput, setIpInput] = useState('');
   const [portInput, setPortInput] = useState('');
   const [connecting, setConnecting] = useState(false);
+  const [pinging, setPinging] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [timerDevice, setTimerDevice] = useState<ManagedDevice | null>(null);
@@ -72,6 +73,17 @@ export function DevicesPage({
       await fn();
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Ошибка выполнения команды');
+    }
+  };
+
+  const handlePingAll = async () => {
+    if (devices.length === 0 || pinging) return;
+    setFeedback(null);
+    setPinging(true);
+    try {
+      await Promise.all(devices.map((d) => onRefreshDevice(d)));
+    } finally {
+      setPinging(false);
     }
   };
 
@@ -114,9 +126,21 @@ export function DevicesPage({
         </form>
 
         {/* Managed Devices */}
-        <h2 className="page-section-title" style={{ marginTop: 18 }}>
-          Управление устройствами
-        </h2>
+        <div className="device-section-header">
+          <h2 className="page-section-title" style={{ margin: 0 }}>
+            Управление устройствами
+          </h2>
+          <button
+            type="button"
+            className="device-ping-btn"
+            onClick={() => void handlePingAll()}
+            disabled={devices.length === 0 || pinging}
+            title="Проверить доступность устройств"
+          >
+            <RefreshCw size={14} className={pinging ? 'spin' : undefined} />
+            <span>Пинг</span>
+          </button>
+        </div>
 
         {devices.length === 0 ? (
           <div className="device-empty-card">
