@@ -1,6 +1,6 @@
 {
   "name": "physics-notes",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Minimalist cross-platform notes app for PC and Android with Supabase sync",
   "main": "electron/main.cjs",
   "scripts": {

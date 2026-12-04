@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { BottomNav } from './components/BottomNav';
+import { MobileTopBar } from './components/MobileTopBar';
 import { NoteEditor } from './components/NoteEditor';
 import { NotesList } from './components/NotesList';
 import { SettingsModal } from './components/SettingsModal';
@@ -128,6 +129,15 @@ export function App() {
 
   return (
     <div className={`app-shell ${mobileEditing ? 'mobile-editing' : ''}`}>
+      <MobileTopBar
+        syncStatus={store.syncStatus}
+        syncError={store.syncError}
+        isAuthenticated={Boolean(store.user)}
+        userEmail={store.user?.email ?? null}
+        onSyncClick={handleSyncBadgeClick}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
+
       <Sidebar
         notes={store.notes}
         folders={store.folders}
@@ -157,16 +167,12 @@ export function App() {
         selectedNoteId={selectedNoteId}
         searchQuery={searchQuery}
         searchInputRef={searchInputRef}
-        syncStatus={store.syncStatus}
-        isAuthenticated={Boolean(store.user)}
         onSearchChange={setSearchQuery}
         onSelectNote={(id) => {
           setSelectedNoteId(id);
           setMobileEditing(true);
         }}
         onCreateNote={() => void handleCreateNote()}
-        onSyncClick={handleSyncBadgeClick}
-        onOpenAuth={() => setSettingsOpen(true)}
       />
 
       <NoteEditor
@@ -192,23 +198,16 @@ export function App() {
       />
 
       <BottomNav
-        scope={scope}
         sidebarOpen={mobileSidebarOpen}
         settingsOpen={settingsOpen}
-        syncStatus={store.syncStatus}
-        onSelectAll={() => {
-          setScope({ type: 'all' });
-          setMobileSidebarOpen(false);
-          setSettingsOpen(false);
-        }}
         onToggleFolders={() => {
           setSettingsOpen(false);
           setMobileSidebarOpen((prev) => !prev);
         }}
-        onSelectPinned={() => {
-          setScope({ type: 'pinned' });
+        onSelectNotes={() => {
           setMobileSidebarOpen(false);
           setSettingsOpen(false);
+          setMobileEditing(false);
         }}
         onOpenSettings={() => {
           setMobileSidebarOpen(false);

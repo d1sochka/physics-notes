@@ -1,8 +1,12 @@
 import type { RefObject } from 'react';
-import { LogIn, Pin, Plus, Search, X } from 'lucide-react';
-import type { FilterScope, Folder, Note, SyncStatus } from '../types/notes';
-import { deriveNoteTitle, formatRelativeTime, getNoteExcerpt } from '../utils/notes';
-import { SyncBadge } from './SyncBadge';
+import { Feather, Plus, Search, Sparkles, X } from 'lucide-react';
+import type { FilterScope, Folder, Note } from '../types/notes';
+import {
+  deriveNoteTitle,
+  formatRelativeTime,
+  getFolderTone,
+  getNoteExcerpt,
+} from '../utils/notes';
 
 interface NotesListProps {
   notes: Note[];
@@ -11,13 +15,9 @@ interface NotesListProps {
   selectedNoteId: string | null;
   searchQuery: string;
   searchInputRef: RefObject<HTMLInputElement | null>;
-  syncStatus: SyncStatus;
-  isAuthenticated: boolean;
   onSearchChange: (q: string) => void;
   onSelectNote: (id: string) => void;
   onCreateNote: () => void;
-  onSyncClick: () => void;
-  onOpenAuth: () => void;
 }
 
 export function NotesList({
@@ -27,13 +27,9 @@ export function NotesList({
   selectedNoteId,
   searchQuery,
   searchInputRef,
-  syncStatus,
-  isAuthenticated,
   onSearchChange,
   onSelectNote,
   onCreateNote,
-  onSyncClick,
-  onOpenAuth,
 }: NotesListProps) {
   const folderMap = new Map(folders.map((f) => [f.id, f.name]));
 
@@ -50,48 +46,71 @@ export function NotesList({
     }
   })();
 
+  const pinnedNotes = notes.filter((n) => n.pinned);
+  const regularNotes = notes.filter((n) => !n.pinned);
+  const showGrouped = scope.type !== 'pinned' && pinnedNotes.length > 0;
+
+  const renderCard = (note: Note) => {
+    const folderName = note.folderId ? folderMap.get(note.folderId) : null;
+    const tone = folderName ? getFolderTone(folderName) : 'amber';
+
+    return (
+      <button
+        key={note.id}
+        type="button"
+        className={`note-card ${note.id === selectedNoteId ? 'active' : ''}`}
+        onClick={() => onSelectNote(note.id)}
+      >
+        <div className="note-card-header">
+          <span className="note-card-title">{deriveNoteTitle(note.title, note.content)}</span>
+          {note.pinned && <Sparkles size={14} className="note-card-star" />}
+        </div>
+
+        <div className="note-card-excerpt">{getNoteExcerpt(note.content)}</div>
+
+        <div className="note-card-meta">
+          <span>{formatRelativeTime(note.updatedAt)}</span>
+          {folderName && (
+            <span className={`folder-pill tone-${tone}`}>
+              <Feather size={10} />
+              <span>{folderName}</span>
+            </span>
+          )}
+          {note.tags.length > 0 && (
+            <span className="note-card-tag">
+              #{note.tags[0]}
+              {note.tags.length > 1 ? ` +${note.tags.length - 1}` : ''}
+            </span>
+          )}
+        </div>
+      </button>
+    );
+  };
+
   return (
     <section className="notes-list-pane">
       <div className="notes-list-header">
-        <div className="notes-list-top-row">
-          <div className="mobile-brand-header mobile-only">
-            <img src="./logo.png" alt="Physics Notes" className="mobile-brand-logo" />
-          </div>
-          <span className="pane-title desktop-only">{scopeTitle}</span>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-            <span className="mobile-only">
-              {isAuthenticated ? (
-                <SyncBadge status={syncStatus} onClick={onSyncClick} />
-              ) : (
-                <button type="button" className="auth-pill-btn" onClick={onOpenAuth}>
-                  <LogIn size={13} />
-                  <span>Войти</span>
-                </button>
-              )}
-            </span>
-            <button
-              type="button"
-              className="primary-btn"
-              onClick={onCreateNote}
-              title="Новая заметка (Ctrl+N)"
-              style={{ padding: '6px 11px' }}
-            >
-              <Plus size={15} />
-              <span>Новая</span>
-            </button>
-          </div>
+        <div className="notes-list-top-row desktop-only">
+          <span className="pane-title">{scopeTitle}</span>
+          <button
+            type="button"
+            className="primary-btn"
+            onClick={onCreateNote}
+            title="Новая заметка (Ctrl+N)"
+            style={{ padding: '6px 11px' }}
+          >
+            <Plus size={15} />
+            <span>Новая</span>
+          </button>
         </div>
 
-        <h1 className="mobile-scope-heading mobile-only">{scopeTitle}</h1>
-
         <div className="search-box">
-          <Search size={14} className="search-icon" />
+          <Search size={15} className="search-icon" />
           <input
             ref={searchInputRef}
             type="text"
             className="search-input"
-            placeholder="Поиск по заметкам и #тегам..."
+            placeholder="Поиск по системе"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
           />
@@ -121,42 +140,35 @@ export function NotesList({
               </button>
             )}
           </div>
+        ) : showGrouped ? (
+          <>
+            <div className="notes-section-label">Закрепленно</div>
+            {pinnedNotes.map(renderCard)}
+            {regularNotes.length > 0 && (
+              <>
+                <div className="notes-section-label" style={{ marginTop: 10 }}>
+                  {scopeTitle}
+                </div>
+                {regularNotes.map(renderCard)}
+              </>
+            )}
+          </>
         ) : (
-          notes.map((note) => {
-            const folderName = note.folderId ? folderMap.get(note.folderId) : null;
-            return (
-              <button
-                key={note.id}
-                type="button"
-                className={`note-card ${note.id === selectedNoteId ? 'active' : ''}`}
-                onClick={() => onSelectNote(note.id)}
-              >
-                <div className="note-card-header">
-                  <span className="note-card-title">
-                    {deriveNoteTitle(note.title, note.content)}
-                  </span>
-                  {note.pinned && (
-                    <Pin size={12} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                  )}
-                </div>
-
-                <div className="note-card-excerpt">{getNoteExcerpt(note.content)}</div>
-
-                <div className="note-card-meta">
-                  <span>{formatRelativeTime(note.updatedAt)}</span>
-                  {folderName && <span>· {folderName}</span>}
-                  {note.tags.length > 0 && (
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      · #{note.tags[0]}
-                      {note.tags.length > 1 ? ` +${note.tags.length - 1}` : ''}
-                    </span>
-                  )}
-                </div>
-              </button>
-            );
-          })
+          <>
+            <div className="notes-section-label">{scopeTitle}</div>
+            {notes.map(renderCard)}
+          </>
         )}
       </div>
+
+      <button
+        type="button"
+        className="mobile-fab mobile-only"
+        onClick={onCreateNote}
+        aria-label="Новая заметка"
+      >
+        <Plus size={24} strokeWidth={2.2} />
+      </button>
     </section>
   );
 }

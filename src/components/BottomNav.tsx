@@ -1,71 +1,50 @@
-import { Activity, FileText, LayoutGrid, Sparkles } from 'lucide-react';
-import type { FilterScope, SyncStatus } from '../types/notes';
+import { FileText, LayoutGrid, Settings } from 'lucide-react';
 
 interface BottomNavProps {
-  scope: FilterScope;
   sidebarOpen: boolean;
   settingsOpen: boolean;
-  syncStatus: SyncStatus;
-  onSelectAll: () => void;
   onToggleFolders: () => void;
-  onSelectPinned: () => void;
+  onSelectNotes: () => void;
   onOpenSettings: () => void;
 }
 
 export function BottomNav({
-  scope,
   sidebarOpen,
   settingsOpen,
-  syncStatus,
-  onSelectAll,
   onToggleFolders,
-  onSelectPinned,
+  onSelectNotes,
   onOpenSettings,
 }: BottomNavProps) {
-  const isAll = !sidebarOpen && !settingsOpen && scope.type === 'all';
-  const isFolders =
-    sidebarOpen || (!settingsOpen && (scope.type === 'folder' || scope.type === 'tag'));
-  const isPinned = !sidebarOpen && !settingsOpen && scope.type === 'pinned';
+  const isFolders = sidebarOpen && !settingsOpen;
+  const isNotes = !sidebarOpen && !settingsOpen;
 
   return (
     <nav className="mobile-bottom-nav" aria-label="Навигация">
-      <button
-        type="button"
-        className={`bottom-nav-btn ${isAll ? 'active' : ''}`}
-        onClick={onSelectAll}
-        aria-label="Все заметки"
-      >
-        <LayoutGrid size={21} strokeWidth={1.9} />
-      </button>
-
       <button
         type="button"
         className={`bottom-nav-btn ${isFolders ? 'active' : ''}`}
         onClick={onToggleFolders}
         aria-label="Папки и теги"
       >
-        <FileText size={21} strokeWidth={1.8} />
+        <LayoutGrid size={21} strokeWidth={1.8} />
       </button>
 
       <button
         type="button"
-        className={`bottom-nav-btn ${isPinned ? 'active' : ''}`}
-        onClick={onSelectPinned}
-        aria-label="Закреплённые"
+        className={`bottom-nav-btn ${isNotes ? 'active' : ''}`}
+        onClick={onSelectNotes}
+        aria-label="Заметки"
       >
-        <Sparkles size={21} strokeWidth={1.8} />
+        <FileText size={21} strokeWidth={2} />
       </button>
 
       <button
         type="button"
         className={`bottom-nav-btn ${settingsOpen ? 'active' : ''}`}
         onClick={onOpenSettings}
-        aria-label="Синхронизация и настройки"
+        aria-label="Настройки"
       >
-        <span className="bottom-nav-icon-wrap">
-          <Activity size={21} strokeWidth={1.8} />
-          <span className={`bottom-nav-dot ${syncStatus}`} />
-        </span>
+        <Settings size={21} strokeWidth={1.8} />
       </button>
     </nav>
   );

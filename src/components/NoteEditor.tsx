@@ -6,14 +6,15 @@ import {
   Check,
   Columns2,
   Eye,
+  Feather,
   FileText,
   LogIn,
-  Pin,
   Save,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import type { EditorMode, Folder, Note, SyncStatus } from '../types/notes';
-import { formatRelativeTime } from '../utils/notes';
+import { formatRelativeTime, getFolderTone } from '../utils/notes';
 import { SyncBadge } from './SyncBadge';
 
 interface NoteEditorProps {
@@ -85,7 +86,7 @@ export function NoteEditor({
   if (!note) {
     return (
       <main className="editor-pane">
-        <div className="editor-toolbar">
+        <div className="editor-toolbar desktop-only">
           <div className="editor-toolbar-left" />
           <div className="editor-toolbar-right">
             {isAuthenticated ? (
@@ -113,6 +114,9 @@ export function NoteEditor({
   const activeFolders = folders
     .filter((f) => f.deletedAt === null)
     .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+
+  const currentFolder = activeFolders.find((f) => f.id === note.folderId) ?? null;
+  const folderTone = currentFolder ? getFolderTone(currentFolder.name) : 'amber';
 
   const wordCount = note.content.trim() ? note.content.trim().split(/\s+/).length : 0;
   const charCount = note.content.length;
@@ -144,47 +148,20 @@ export function NoteEditor({
         <div className="editor-toolbar-left">
           <button
             type="button"
-            className="icon-btn mobile-only"
+            className="editor-square-btn mobile-only"
             onClick={onBackMobile}
             aria-label="Назад к списку"
           >
-            <ArrowLeft size={18} />
+            <ArrowLeft size={16} />
           </button>
 
-          <select
-            className="folder-select"
-            value={note.folderId ?? ''}
-            onChange={(e) => handleEdit({ folderId: e.target.value || null })}
-            aria-label="Папка заметки"
-          >
-            <option value="">Без папки</option>
-            {activeFolders.map((folder) => (
-              <option key={folder.id} value={folder.id}>
-                {folder.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="editor-toolbar-right">
           <button
             type="button"
-            className={`save-btn ${isDirty ? 'dirty' : 'saved'}`}
-            onClick={() => void handleSave()}
-            disabled={saving}
-            title="Сохранить заметку (Ctrl+S)"
+            className={`editor-square-btn ${note.pinned ? 'is-pinned' : ''}`}
+            onClick={() => onTogglePin(note.id)}
+            title={note.pinned ? 'Открепить' : 'Закрепить'}
           >
-            {isDirty || saving ? (
-              <>
-                <Save size={13} />
-                <span>{saving ? 'Сохр...' : 'Сохранить'}</span>
-              </>
-            ) : (
-              <>
-                <Check size={13} className="save-check" />
-                <span className="desktop-only">Сохранено</span>
-              </>
-            )}
+            <Sparkles size={16} />
           </button>
 
           <div className="segmented" role="tablist" aria-label="Режим редактора">
@@ -214,15 +191,6 @@ export function NoteEditor({
             </button>
           </div>
 
-          <button
-            type="button"
-            className={`icon-btn ${note.pinned ? 'active' : ''}`}
-            onClick={() => onTogglePin(note.id)}
-            title={note.pinned ? 'Открепить' : 'Закрепить'}
-          >
-            <Pin size={15} />
-          </button>
-
           {confirmDelete ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               <button
@@ -248,13 +216,35 @@ export function NoteEditor({
           ) : (
             <button
               type="button"
-              className="icon-btn danger"
+              className="editor-square-btn danger"
               onClick={() => setConfirmDelete(true)}
               title="Удалить заметку"
             >
               <Trash2 size={15} />
             </button>
           )}
+        </div>
+
+        <div className="editor-toolbar-right">
+          <button
+            type="button"
+            className={`save-btn ${isDirty ? 'dirty' : 'saved'}`}
+            onClick={() => void handleSave()}
+            disabled={saving}
+            title="Сохранить заметку (Ctrl+S)"
+          >
+            {isDirty || saving ? (
+              <>
+                <Save size={14} />
+                <span>{saving ? 'Сохр...' : 'Сохранить'}</span>
+              </>
+            ) : (
+              <>
+                <Check size={14} className="save-check" />
+                <span>Сохранить</span>
+              </>
+            )}
+          </button>
 
           <span className="desktop-only">
             {isAuthenticated ? (
@@ -271,6 +261,32 @@ export function NoteEditor({
             )}
           </span>
         </div>
+      </div>
+
+      <div className="editor-meta-bar">
+        <div className="editor-meta-left">
+          <label className={`folder-pill tone-${currentFolder ? folderTone : 'neutral'} folder-pill-select-wrap`}>
+            <Feather size={11} />
+            <select
+              className="folder-pill-select"
+              value={note.folderId ?? ''}
+              onChange={(e) => handleEdit({ folderId: e.target.value || null })}
+              aria-label="Папка заметки"
+            >
+              <option value="">Без папки</option>
+              {activeFolders.map((folder) => (
+                <option key={folder.id} value={folder.id}>
+                  {folder.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="editor-meta-time">{formatRelativeTime(note.updatedAt)}</span>
+        </div>
+
+        <span className="editor-meta-counts">
+          {wordCount} слова &nbsp; {charCount} симв.
+        </span>
       </div>
 
       <div className={`editor-body ${mode === 'split' ? 'is-split' : ''}`}>
@@ -323,26 +339,6 @@ export function NoteEditor({
             </div>
           )}
         </div>
-      </div>
-
-      <div className="editor-footer">
-        <span>
-          {wordCount} слов · {charCount} симв. · {formatRelativeTime(note.updatedAt)}
-        </span>
-        <span className="mobile-only">
-          {isAuthenticated ? (
-            <SyncBadge
-              status={syncStatus}
-              onClick={onSyncClick}
-              title={syncError ?? undefined}
-            />
-          ) : (
-            <button type="button" className="auth-pill-btn" onClick={onOpenAuth}>
-              <LogIn size={12} />
-              <span>Войти</span>
-            </button>
-          )}
-        </span>
       </div>
     </main>
   );

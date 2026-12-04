@@ -101,6 +101,21 @@ export function formatRelativeTime(iso: string): string {
   });
 }
 
+const FOLDER_TONES = ['amber', 'teal', 'indigo', 'rose'] as const;
+
+export type FolderTone = (typeof FOLDER_TONES)[number];
+
+/**
+ * Returns a consistent subtle badge tone for a folder name.
+ */
+export function getFolderTone(name: string): FolderTone {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  }
+  return FOLDER_TONES[Math.abs(hash) % FOLDER_TONES.length];
+}
+
 /**
  * Filters active notes by scope and search query, sorting pinned first then newest updated.
  */
