@@ -3,6 +3,7 @@ import {
   Check,
   FileText,
   Folder as FolderIcon,
+  LogIn,
   Monitor,
   Moon,
   Pencil,
@@ -292,9 +293,9 @@ export function Sidebar({
             }}
           >
             <span className="nav-item-main">
-              <Settings size={15} />
+              {userEmail ? <Settings size={15} /> : <LogIn size={15} />}
               <span className="nav-item-label">
-                {userEmail ? userEmail : 'Синхронизация'}
+                {userEmail ? userEmail : 'Войти в аккаунт'}
               </span>
             </span>
             <span

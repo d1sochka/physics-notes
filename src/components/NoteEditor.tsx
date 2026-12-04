@@ -1,7 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ArrowLeft, Columns2, Eye, FileText, Pin, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  Columns2,
+  Eye,
+  FileText,
+  LogIn,
+  Pin,
+  Save,
+  Trash2,
+} from 'lucide-react';
 import type { EditorMode, Folder, Note, SyncStatus } from '../types/notes';
 import { formatRelativeTime } from '../utils/notes';
 import { SyncBadge } from './SyncBadge';
@@ -11,15 +21,18 @@ interface NoteEditorProps {
   folders: Folder[];
   syncStatus: SyncStatus;
   syncError: string | null;
+  isAuthenticated: boolean;
   onBackMobile: () => void;
   onUpdateNote: (
     id: string,
     patch: Partial<Pick<Note, 'title' | 'content' | 'folderId' | 'pinned'>>,
   ) => void;
+  onSaveNote: () => Promise<void>;
   onDeleteNote: (id: string) => void;
   onTogglePin: (id: string) => void;
   onSelectTag: (tag: string) => void;
   onSyncClick: () => void;
+  onOpenAuth: () => void;
 }
 
 export function NoteEditor({
@@ -27,15 +40,47 @@ export function NoteEditor({
   folders,
   syncStatus,
   syncError,
+  isAuthenticated,
   onBackMobile,
   onUpdateNote,
+  onSaveNote,
   onDeleteNote,
   onTogglePin,
   onSelectTag,
   onSyncClick,
+  onOpenAuth,
 }: NoteEditorProps) {
   const [mode, setMode] = useState<EditorMode>('edit');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setIsDirty(false);
+    setConfirmDelete(false);
+  }, [note?.id]);
+
+  const handleSave = async () => {
+    if (!note || saving) return;
+    setSaving(true);
+    try {
+      await onSaveNote();
+      setIsDirty(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void handleSave();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   if (!note) {
     return (
@@ -43,11 +88,18 @@ export function NoteEditor({
         <div className="editor-toolbar">
           <div className="editor-toolbar-left" />
           <div className="editor-toolbar-right">
-            <SyncBadge
-              status={syncStatus}
-              onClick={onSyncClick}
-              title={syncError ?? undefined}
-            />
+            {isAuthenticated ? (
+              <SyncBadge
+                status={syncStatus}
+                onClick={onSyncClick}
+                title={syncError ?? undefined}
+              />
+            ) : (
+              <button type="button" className="auth-pill-btn" onClick={onOpenAuth}>
+                <LogIn size={13} />
+                <span>Войти</span>
+              </button>
+            )}
           </div>
         </div>
         <div className="empty-state">
@@ -65,6 +117,13 @@ export function NoteEditor({
   const wordCount = note.content.trim() ? note.content.trim().split(/\s+/).length : 0;
   const charCount = note.content.length;
 
+  const handleEdit = (
+    patch: Partial<Pick<Note, 'title' | 'content' | 'folderId' | 'pinned'>>,
+  ) => {
+    setIsDirty(true);
+    onUpdateNote(note.id, patch);
+  };
+
   const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Tab') {
       e.preventDefault();
@@ -72,7 +131,7 @@ export function NoteEditor({
       const start = target.selectionStart;
       const end = target.selectionEnd;
       const nextValue = `${note.content.slice(0, start)}  ${note.content.slice(end)}`;
-      onUpdateNote(note.id, { content: nextValue });
+      handleEdit({ content: nextValue });
       requestAnimationFrame(() => {
         target.selectionStart = target.selectionEnd = start + 2;
       });
@@ -95,9 +154,7 @@ export function NoteEditor({
           <select
             className="folder-select"
             value={note.folderId ?? ''}
-            onChange={(e) =>
-              onUpdateNote(note.id, { folderId: e.target.value || null })
-            }
+            onChange={(e) => handleEdit({ folderId: e.target.value || null })}
             aria-label="Папка заметки"
           >
             <option value="">Без папки</option>
@@ -110,6 +167,26 @@ export function NoteEditor({
         </div>
 
         <div className="editor-toolbar-right">
+          <button
+            type="button"
+            className={`save-btn ${isDirty ? 'dirty' : 'saved'}`}
+            onClick={() => void handleSave()}
+            disabled={saving}
+            title="Сохранить заметку (Ctrl+S)"
+          >
+            {isDirty || saving ? (
+              <>
+                <Save size={13} />
+                <span>{saving ? 'Сохр...' : 'Сохранить'}</span>
+              </>
+            ) : (
+              <>
+                <Check size={13} className="save-check" />
+                <span className="desktop-only">Сохранено</span>
+              </>
+            )}
+          </button>
+
           <div className="segmented" role="tablist" aria-label="Режим редактора">
             <button
               type="button"
@@ -179,11 +256,20 @@ export function NoteEditor({
             </button>
           )}
 
-          <SyncBadge
-            status={syncStatus}
-            onClick={onSyncClick}
-            title={syncError ?? undefined}
-          />
+          <span className="desktop-only">
+            {isAuthenticated ? (
+              <SyncBadge
+                status={syncStatus}
+                onClick={onSyncClick}
+                title={syncError ?? undefined}
+              />
+            ) : (
+              <button type="button" className="auth-pill-btn" onClick={onOpenAuth}>
+                <LogIn size={13} />
+                <span>Войти</span>
+              </button>
+            )}
+          </span>
         </div>
       </div>
 
@@ -194,7 +280,7 @@ export function NoteEditor({
             className="editor-title-input"
             placeholder="Заголовок..."
             value={note.title}
-            onChange={(e) => onUpdateNote(note.id, { title: e.target.value })}
+            onChange={(e) => handleEdit({ title: e.target.value })}
           />
           {note.tags.length > 0 && (
             <div className="editor-tags-row">
@@ -219,7 +305,7 @@ export function NoteEditor({
                 className="editor-textarea"
                 placeholder="Начните писать в Markdown... Используйте #теги для организации."
                 value={note.content}
-                onChange={(e) => onUpdateNote(note.id, { content: e.target.value })}
+                onChange={(e) => handleEdit({ content: e.target.value })}
                 onKeyDown={handleTextareaKeyDown}
               />
             </div>
@@ -241,9 +327,22 @@ export function NoteEditor({
 
       <div className="editor-footer">
         <span>
-          {wordCount} слов · {charCount} симв.
+          {wordCount} слов · {charCount} симв. · {formatRelativeTime(note.updatedAt)}
         </span>
-        <span>Изменено: {formatRelativeTime(note.updatedAt)}</span>
+        <span className="mobile-only">
+          {isAuthenticated ? (
+            <SyncBadge
+              status={syncStatus}
+              onClick={onSyncClick}
+              title={syncError ?? undefined}
+            />
+          ) : (
+            <button type="button" className="auth-pill-btn" onClick={onOpenAuth}>
+              <LogIn size={12} />
+              <span>Войти</span>
+            </button>
+          )}
+        </span>
       </div>
     </main>
   );

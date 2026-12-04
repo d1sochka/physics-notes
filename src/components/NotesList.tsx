@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { Menu, Pin, Plus, Search, X } from 'lucide-react';
+import { LogIn, Menu, Pin, Plus, Search, X } from 'lucide-react';
 import type { FilterScope, Folder, Note, SyncStatus } from '../types/notes';
 import { deriveNoteTitle, formatRelativeTime, getNoteExcerpt } from '../utils/notes';
 import { SyncBadge } from './SyncBadge';
@@ -12,11 +12,13 @@ interface NotesListProps {
   searchQuery: string;
   searchInputRef: RefObject<HTMLInputElement | null>;
   syncStatus: SyncStatus;
+  isAuthenticated: boolean;
   onSearchChange: (q: string) => void;
   onSelectNote: (id: string) => void;
   onCreateNote: () => void;
   onOpenMobileSidebar: () => void;
   onSyncClick: () => void;
+  onOpenAuth: () => void;
 }
 
 export function NotesList({
@@ -27,11 +29,13 @@ export function NotesList({
   searchQuery,
   searchInputRef,
   syncStatus,
+  isAuthenticated,
   onSearchChange,
   onSelectNote,
   onCreateNote,
   onOpenMobileSidebar,
   onSyncClick,
+  onOpenAuth,
 }: NotesListProps) {
   const folderMap = new Map(folders.map((f) => [f.id, f.name]));
 
@@ -64,9 +68,16 @@ export function NotesList({
             <span className="pane-title">{scopeTitle}</span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
             <span className="mobile-only">
-              <SyncBadge status={syncStatus} onClick={onSyncClick} />
+              {isAuthenticated ? (
+                <SyncBadge status={syncStatus} onClick={onSyncClick} />
+              ) : (
+                <button type="button" className="auth-pill-btn" onClick={onOpenAuth}>
+                  <LogIn size={13} />
+                  <span>Войти</span>
+                </button>
+              )}
             </span>
             <button
               type="button"

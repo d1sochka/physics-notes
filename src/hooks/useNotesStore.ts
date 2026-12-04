@@ -456,6 +456,14 @@ export function useNotesStore() {
     setSyncStatus('local');
   }, []);
 
+  const triggerSync = useCallback(async () => {
+    if (syncTimeoutRef.current !== null) {
+      window.clearTimeout(syncTimeoutRef.current);
+      syncTimeoutRef.current = null;
+    }
+    await performSync();
+  }, [performSync]);
+
   return {
     notes,
     folders,
@@ -472,7 +480,7 @@ export function useNotesStore() {
     createFolder,
     renameFolder,
     deleteFolder,
-    triggerSync: () => performSync(),
+    triggerSync,
     configureSupabase,
     disconnectSupabase,
     signIn,

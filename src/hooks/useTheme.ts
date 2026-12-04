@@ -45,6 +45,7 @@ export function useTheme() {
     }
 
     if (Capacitor.isNativePlatform()) {
+      void StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
       void StatusBar.setStyle({
         style: resolvedTheme === 'dark' ? Style.Dark : Style.Light,
       }).catch(() => {});

@@ -96,6 +96,9 @@ button {
   display: grid;
   grid-template-columns: 230px 290px 1fr;
   height: 100%;
+  height: 100dvh;
+  width: 100%;
+  max-width: 100vw;
   padding-top: var(--safe-top);
   padding-bottom: var(--safe-bottom);
   background: var(--bg);
@@ -110,6 +113,8 @@ button {
   border-right: 1px solid var(--border);
   height: 100%;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   user-select: none;
 }
 
@@ -291,6 +296,8 @@ button {
   border-right: 1px solid var(--border);
   height: 100%;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .notes-list-header {
@@ -436,24 +443,35 @@ button {
   padding: 10px 18px;
   border-bottom: 1px solid var(--border);
   min-height: 49px;
+  flex-shrink: 0;
 }
 
-.editor-toolbar-left,
+.editor-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .editor-toolbar-right {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .folder-select {
-  padding: 4px 8px;
+  padding: 5px 8px;
   border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--bg);
   font-size: 12px;
   color: var(--text-secondary);
   outline: none;
-  max-width: 160px;
+  min-width: 0;
+  max-width: 150px;
+  text-overflow: ellipsis;
 }
 
 .segmented {
@@ -534,19 +552,20 @@ button {
   min-height: 0;
   overflow-y: auto;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
 }
 
 .editor-body.is-split .editor-textarea-wrap {
   border-right: 1px solid var(--border);
-  justify-content: flex-start;
+  align-items: flex-start;
 }
 
 .editor-textarea {
   width: 100%;
   max-width: 820px;
-  height: 100%;
-  min-height: 100%;
+  flex: 1 0 auto;
+  min-height: 220px;
   border: none;
   outline: none;
   resize: none;
@@ -742,7 +761,7 @@ button {
   background: var(--bg-hover);
 }
 
-/* Sync Badge */
+/* Sync & Save & Auth Badges */
 .sync-badge {
   display: inline-flex;
   align-items: center;
@@ -752,11 +771,60 @@ button {
   font-size: 11.5px;
   color: var(--text-secondary);
   background: var(--bg-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background 0.12s ease;
 }
 
 .sync-badge:hover {
   background: var(--bg-hover);
+}
+
+.auth-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.12s ease;
+}
+
+.auth-pill-btn:hover {
+  background: var(--bg-hover);
+}
+
+.save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+}
+
+.save-btn.dirty {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.save-btn.saved {
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}
+
+.save-btn.saved .save-check {
+  color: var(--success);
 }
 
 .sync-dot {
@@ -885,6 +953,10 @@ button {
     display: inline-flex;
   }
 
+  .desktop-only {
+    display: none !important;
+  }
+
   .split-only {
     display: none !important;
   }
@@ -899,7 +971,7 @@ button {
     top: var(--safe-top);
     bottom: var(--safe-bottom);
     left: 0;
-    width: 270px;
+    width: 280px;
     max-width: 84vw;
     z-index: 40;
     transform: translateX(-100%);
@@ -912,6 +984,7 @@ button {
   }
 
   .sidebar-scrim {
+    display: block;
     position: fixed;
     inset: 0;
     background: rgba(0, 0, 0, 0.35);
@@ -920,6 +993,36 @@ button {
 
   .notes-list-pane {
     border-right: none;
+  }
+
+  .notes-list-header {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .notes-scroll {
+    padding: 10px 12px 20px;
+    gap: 6px;
+  }
+
+  .note-card {
+    padding: 13px 14px;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .primary-btn,
+  .secondary-btn {
+    min-height: 38px;
+  }
+
+  .search-input,
+  .text-input,
+  .inline-input {
+    font-size: 16px;
   }
 
   .app-shell.mobile-editing .notes-list-pane {
@@ -931,11 +1034,19 @@ button {
   }
 
   .editor-toolbar {
-    padding: 8px 12px;
+    padding: 8px 10px;
+    gap: 6px;
+    min-height: 52px;
+  }
+
+  .folder-select {
+    max-width: 115px;
+    height: 34px;
+    font-size: 13px;
   }
 
   .editor-header-fields {
-    padding: 16px 16px 8px;
+    padding: 14px 16px 6px;
   }
 
   .editor-title-input {
@@ -945,5 +1056,24 @@ button {
   .editor-textarea,
   .markdown-preview {
     padding: 8px 16px 32px;
+    font-size: 16px;
+  }
+
+  .editor-footer {
+    padding: 8px 14px;
+    gap: 8px;
+  }
+
+  .modal-backdrop {
+    align-items: flex-start;
+    overflow-y: auto;
+    padding: 14px;
+    padding-top: max(14px, var(--safe-top));
+  }
+
+  .modal-card {
+    max-height: none;
+    margin: auto 0;
+    padding: 18px;
   }
 }

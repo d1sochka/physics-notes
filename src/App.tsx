@@ -157,6 +157,7 @@ export function App() {
         searchQuery={searchQuery}
         searchInputRef={searchInputRef}
         syncStatus={store.syncStatus}
+        isAuthenticated={Boolean(store.user)}
         onSearchChange={setSearchQuery}
         onSelectNote={(id) => {
           setSelectedNoteId(id);
@@ -165,6 +166,7 @@ export function App() {
         onCreateNote={() => void handleCreateNote()}
         onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
         onSyncClick={handleSyncBadgeClick}
+        onOpenAuth={() => setSettingsOpen(true)}
       />
 
       <NoteEditor
@@ -172,8 +174,10 @@ export function App() {
         folders={store.folders}
         syncStatus={store.syncStatus}
         syncError={store.syncError}
+        isAuthenticated={Boolean(store.user)}
         onBackMobile={() => setMobileEditing(false)}
         onUpdateNote={(id, patch) => void store.updateNote(id, patch)}
+        onSaveNote={store.triggerSync}
         onDeleteNote={(id) => {
           void store.deleteNote(id);
           setMobileEditing(false);
@@ -184,6 +188,7 @@ export function App() {
           setMobileEditing(false);
         }}
         onSyncClick={handleSyncBadgeClick}
+        onOpenAuth={() => setSettingsOpen(true)}
       />
 
       <SettingsModal
