@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "desktop:dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && electron . --dev\"",
-    "desktop:build": "npm run build && electron-builder --win",
+    "desktop:build": "node -e \"require('fs').rmSync('release',{recursive:true,force:true})\" && npm run build && electron-builder --win --publish never",
     "android:sync": "npm run build && npx cap sync android",
     "android:build": "npm run android:sync && cd android && gradlew.bat assembleDebug --no-daemon"
   },
