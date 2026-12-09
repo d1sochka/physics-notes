@@ -104,6 +104,16 @@ export function App() {
     [store.notes, selectedNoteId],
   );
 
+  const activeTasks = useMemo(
+    () => store.tasks.filter((t) => t.deletedAt === null),
+    [store.tasks],
+  );
+
+  const activeTasksCount = useMemo(
+    () => activeTasks.filter((t) => !t.completed).length,
+    [activeTasks],
+  );
+
   const handleCreateNote = async () => {
     const defaultFolderId = scope.type === 'folder' ? scope.folderId : null;
     const created = await store.createNote(defaultFolderId);
@@ -147,16 +157,6 @@ export function App() {
       </div>
     );
   }
-
-  const activeTasks = useMemo(
-    () => store.tasks.filter((t) => t.deletedAt === null),
-    [store.tasks],
-  );
-
-  const activeTasksCount = useMemo(
-    () => activeTasks.filter((t) => !t.completed).length,
-    [activeTasks],
-  );
 
   const sidebarSection: 'notes' | 'tasks' | 'devices' | 'stats' =
     activePage === 'tasks'
