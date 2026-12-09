@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Activity,
   Check,
+  CheckSquare,
   Cloud,
   FileText,
   Folder as FolderIcon,
@@ -22,13 +23,15 @@ interface SidebarProps {
   notes: Note[];
   folders: Folder[];
   scope: FilterScope;
-  activeSection: 'notes' | 'devices' | 'stats';
+  activeSection: 'notes' | 'tasks' | 'devices' | 'stats';
+  activeTasksCount: number;
   themeMode: ThemeMode;
   syncStatus: SyncStatus;
   userEmail: string | null;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onSelectScope: (scope: FilterScope) => void;
+  onOpenTasks: () => void;
   onOpenDevices: () => void;
   onOpenStats: () => void;
   onCreateFolder: (name: string) => Promise<void>;
@@ -43,12 +46,14 @@ export function Sidebar({
   folders,
   scope,
   activeSection,
+  activeTasksCount,
   themeMode,
   syncStatus,
   userEmail,
   mobileOpen,
   onCloseMobile,
   onSelectScope,
+  onOpenTasks,
   onOpenDevices,
   onOpenStats,
   onCreateFolder,
@@ -154,6 +159,20 @@ export function Sidebar({
             <div className="sidebar-section-header">
               <span>Система</span>
             </div>
+            <button
+              type="button"
+              className={`nav-item ${activeSection === 'tasks' ? 'active' : ''}`}
+              onClick={() => {
+                onOpenTasks();
+                onCloseMobile();
+              }}
+            >
+              <span className="nav-item-main">
+                <CheckSquare size={15} />
+                <span className="nav-item-label">Задачи и список дел</span>
+              </span>
+              {activeTasksCount > 0 && <span className="nav-count">{activeTasksCount}</span>}
+            </button>
             <button
               type="button"
               className={`nav-item ${activeSection === 'devices' ? 'active' : ''}`}

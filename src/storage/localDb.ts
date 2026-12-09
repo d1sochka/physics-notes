@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { Folder, Note } from '../types/notes';
+import type { TodoItem } from '../types/tasks';
 import { extractTags, generateId } from '../utils/notes';
 
 interface PhysicsNotesDB extends DBSchema {
@@ -13,6 +14,11 @@ interface PhysicsNotesDB extends DBSchema {
     value: Folder;
     indexes: { 'by-updated': string };
   };
+  tasks: {
+    key: string;
+    value: TodoItem;
+    indexes: { 'by-updated': string };
+  };
   meta: {
     key: string;
     value: string;
@@ -20,7 +26,7 @@ interface PhysicsNotesDB extends DBSchema {
 }
 
 const DB_NAME = 'physics-notes-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase<PhysicsNotesDB>> | null = null;
 
@@ -35,6 +41,10 @@ function getDb(): Promise<IDBPDatabase<PhysicsNotesDB>> {
         if (!db.objectStoreNames.contains('folders')) {
           const foldersStore = db.createObjectStore('folders', { keyPath: 'id' });
           foldersStore.createIndex('by-updated', 'updatedAt');
+        }
+        if (!db.objectStoreNames.contains('tasks')) {
+          const tasksStore = db.createObjectStore('tasks', { keyPath: 'id' });
+          tasksStore.createIndex('by-updated', 'updatedAt');
         }
         if (!db.objectStoreNames.contains('meta')) {
           db.createObjectStore('meta');
@@ -77,6 +87,53 @@ export async function saveFoldersBulk(folders: Folder[]): Promise<void> {
   const db = await getDb();
   const tx = db.transaction('folders', 'readwrite');
   await Promise.all([...folders.map((f) => tx.store.put(f)), tx.done]);
+}
+
+export async function getAllTasks(): Promise<TodoItem[]> {
+  const db = await getDb();
+  const existing = await db.getAll('tasks');
+  if (existing.length === 0 && typeof localStorage !== 'undefined') {
+    try {
+      const legacyRaw = localStorage.getItem('physics_notes_tasks');
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw) as Partial<TodoItem>[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const migrated: TodoItem[] = parsed.map((t) => ({
+            id: t.id || generateId(),
+            userId: t.userId ?? null,
+            title: t.title || 'Задача',
+            completed: Boolean(t.completed),
+            priority: t.priority ?? 'medium',
+            dueDate: t.dueDate ?? null,
+            details: t.details ?? '',
+            createdAt: t.createdAt || new Date().toISOString(),
+            updatedAt: t.updatedAt || new Date().toISOString(),
+            completedAt: t.completedAt ?? null,
+            deletedAt: t.deletedAt ?? null,
+            syncPending: true,
+          }));
+          await saveTasksBulk(migrated);
+          localStorage.removeItem('physics_notes_tasks');
+          return migrated;
+        }
+      }
+    } catch {
+      // Ignore malformed legacy localStorage
+    }
+  }
+  return existing;
+}
+
+export async function saveTask(task: TodoItem): Promise<void> {
+  const db = await getDb();
+  await db.put('tasks', task);
+}
+
+export async function saveTasksBulk(tasks: TodoItem[]): Promise<void> {
+  if (tasks.length === 0) return;
+  const db = await getDb();
+  const tx = db.transaction('tasks', 'readwrite');
+  await Promise.all([...tasks.map((t) => tx.store.put(t)), tx.done]);
 }
 
 export async function getMeta(key: string): Promise<string | undefined> {

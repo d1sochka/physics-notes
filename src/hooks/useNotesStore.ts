@@ -4,9 +4,12 @@ import { parseConfirmationInput } from '../utils/authConfirmation';
 import {
   getAllFolders,
   getAllNotes,
+  getAllTasks,
   saveFolder,
   saveNote,
   saveNotesBulk,
+  saveTask,
+  saveTasksBulk,
   seedInitialDataIfEmpty,
 } from '../storage/localDb';
 import {
@@ -17,11 +20,13 @@ import {
 } from '../services/supabaseClient';
 import { runSync, subscribeToRealtimeSync } from '../services/syncEngine';
 import type { Folder, Note, SupabaseConfig, SyncStatus } from '../types/notes';
+import type { TaskPriority, TodoItem } from '../types/tasks';
 import { extractTags, generateId } from '../utils/notes';
 
 export function useNotesStore() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
+  const [tasks, setTasks] = useState<TodoItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
@@ -36,15 +41,22 @@ export function useNotesStore() {
   const userRef = useRef<User | null>(null);
   const notesRef = useRef<Note[]>([]);
   const foldersRef = useRef<Folder[]>([]);
+  const tasksRef = useRef<TodoItem[]>([]);
 
   userRef.current = user;
   notesRef.current = notes;
   foldersRef.current = folders;
+  tasksRef.current = tasks;
 
   const reloadLocal = useCallback(async () => {
-    const [allNotes, allFolders] = await Promise.all([getAllNotes(), getAllFolders()]);
+    const [allNotes, allFolders, allTasks] = await Promise.all([
+      getAllNotes(),
+      getAllFolders(),
+      getAllTasks(),
+    ]);
     setNotes(allNotes);
     setFolders(allFolders);
+    setTasks(allTasks);
   }, []);
 
   const performSync = useCallback(async (explicitUser?: User | null) => {
@@ -70,6 +82,7 @@ export function useNotesStore() {
       const result = await runSync(client, activeUser.id);
       setNotes(result.notes);
       setFolders(result.folders);
+      setTasks(result.tasks);
       setSyncStatus('synced');
       setLastSyncedAt(new Date().toISOString());
     } catch (err) {
@@ -464,9 +477,115 @@ export function useNotesStore() {
     await performSync();
   }, [performSync]);
 
+  const addTask = useCallback(
+    async (
+      title: string,
+      options?: { priority?: TaskPriority; dueDate?: string | null; details?: string },
+    ) => {
+      const trimmed = title.trim();
+      if (!trimmed) return null;
+      const now = new Date().toISOString();
+      const item: TodoItem = {
+        id: generateId(),
+        userId: userRef.current?.id ?? null,
+        title: trimmed,
+        completed: false,
+        priority: options?.priority ?? 'medium',
+        dueDate: options?.dueDate?.trim() ? options.dueDate.trim() : null,
+        details: options?.details?.trim() ?? '',
+        createdAt: now,
+        updatedAt: now,
+        completedAt: null,
+        deletedAt: null,
+        syncPending: true,
+      };
+      setTasks((prev) => [item, ...prev]);
+      await saveTask(item);
+      scheduleSync();
+      return item;
+    },
+    [scheduleSync],
+  );
+
+  const toggleTask = useCallback(
+    async (id: string) => {
+      const existing = tasksRef.current.find((t) => t.id === id);
+      if (!existing) return;
+      const now = new Date().toISOString();
+      const nextCompleted = !existing.completed;
+      const updated: TodoItem = {
+        ...existing,
+        completed: nextCompleted,
+        completedAt: nextCompleted ? now : null,
+        updatedAt: now,
+        syncPending: true,
+      };
+      setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+      await saveTask(updated);
+      scheduleSync();
+    },
+    [scheduleSync],
+  );
+
+  const updateTask = useCallback(
+    async (
+      id: string,
+      patch: Partial<Pick<TodoItem, 'title' | 'priority' | 'dueDate' | 'details'>>,
+    ) => {
+      const existing = tasksRef.current.find((t) => t.id === id);
+      if (!existing) return;
+      const now = new Date().toISOString();
+      const updated: TodoItem = {
+        ...existing,
+        ...patch,
+        title: patch.title !== undefined ? patch.title.trim() || existing.title : existing.title,
+        updatedAt: now,
+        syncPending: true,
+      };
+      setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+      await saveTask(updated);
+      scheduleSync();
+    },
+    [scheduleSync],
+  );
+
+  const deleteTask = useCallback(
+    async (id: string) => {
+      const existing = tasksRef.current.find((t) => t.id === id);
+      if (!existing) return;
+      const now = new Date().toISOString();
+      const deleted: TodoItem = {
+        ...existing,
+        deletedAt: now,
+        updatedAt: now,
+        syncPending: true,
+      };
+      setTasks((prev) => prev.map((t) => (t.id === id ? deleted : t)));
+      await saveTask(deleted);
+      scheduleSync();
+    },
+    [scheduleSync],
+  );
+
+  const clearCompleted = useCallback(async () => {
+    const now = new Date().toISOString();
+    const toDelete = tasksRef.current.filter((t) => t.completed && t.deletedAt === null);
+    if (toDelete.length === 0) return;
+    const deletedMap = new Map<string, TodoItem>(
+      toDelete.map((t) => [
+        t.id,
+        { ...t, deletedAt: now, updatedAt: now, syncPending: true },
+      ]),
+    );
+    setTasks((prev) => prev.map((t) => deletedMap.get(t.id) ?? t));
+    await saveTasksBulk(Array.from(deletedMap.values()));
+    scheduleSync();
+  }, [scheduleSync]);
+
   return {
     notes,
     folders,
+    tasks,
     loading,
     user,
     syncStatus,
@@ -480,6 +599,11 @@ export function useNotesStore() {
     createFolder,
     renameFolder,
     deleteFolder,
+    addTask,
+    toggleTask,
+    updateTask,
+    deleteTask,
+    clearCompleted,
     triggerSync,
     configureSupabase,
     disconnectSupabase,

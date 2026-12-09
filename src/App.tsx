@@ -10,13 +10,14 @@ import { NotesList } from './components/NotesList';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
 import { StatsPage } from './components/StatsPage';
+import { TasksPage } from './components/TasksPage';
 import { useDevicesStore } from './hooks/useDevicesStore';
 import { useNotesStore } from './hooks/useNotesStore';
 import { useTheme } from './hooks/useTheme';
 import type { FilterScope } from './types/notes';
 import { filterAndSortNotes } from './utils/notes';
 
-type AppPage = 'notes' | 'menu' | 'devices' | 'stats';
+type AppPage = 'notes' | 'menu' | 'tasks' | 'devices' | 'stats';
 
 export function App() {
   const store = useNotesStore();
@@ -57,7 +58,11 @@ export function App() {
         setSettingsOpen(false);
       } else if (state.mobileSidebarOpen) {
         setMobileSidebarOpen(false);
-      } else if (state.activePage === 'devices' || state.activePage === 'stats') {
+      } else if (
+        state.activePage === 'devices' ||
+        state.activePage === 'stats' ||
+        state.activePage === 'tasks'
+      ) {
         setActivePage('menu');
       } else if (state.activePage === 'notes' && state.mobileEditing) {
         setMobileEditing(false);
@@ -143,8 +148,24 @@ export function App() {
     );
   }
 
-  const sidebarSection: 'notes' | 'devices' | 'stats' =
-    activePage === 'devices' ? 'devices' : activePage === 'stats' ? 'stats' : 'notes';
+  const activeTasks = useMemo(
+    () => store.tasks.filter((t) => t.deletedAt === null),
+    [store.tasks],
+  );
+
+  const activeTasksCount = useMemo(
+    () => activeTasks.filter((t) => !t.completed).length,
+    [activeTasks],
+  );
+
+  const sidebarSection: 'notes' | 'tasks' | 'devices' | 'stats' =
+    activePage === 'tasks'
+      ? 'tasks'
+      : activePage === 'devices'
+        ? 'devices'
+        : activePage === 'stats'
+          ? 'stats'
+          : 'notes';
 
   const shellClasses = [
     'app-shell',
@@ -171,6 +192,7 @@ export function App() {
         folders={store.folders}
         scope={scope}
         activeSection={sidebarSection}
+        activeTasksCount={activeTasksCount}
         themeMode={themeMode}
         syncStatus={store.syncStatus}
         userEmail={store.user?.email ?? null}
@@ -181,6 +203,7 @@ export function App() {
           setActivePage('notes');
           setMobileEditing(false);
         }}
+        onOpenTasks={() => setActivePage('tasks')}
         onOpenDevices={() => setActivePage('devices')}
         onOpenStats={() => setActivePage('stats')}
         onCreateFolder={async (name) => {
@@ -195,6 +218,7 @@ export function App() {
       {activePage === 'menu' && (
         <MenuPage
           searchQuery={searchQuery}
+          activeTasksCount={activeTasksCount}
           onSearchChange={(q) => {
             setSearchQuery(q);
             if (q.trim()) {
@@ -202,9 +226,21 @@ export function App() {
               setMobileEditing(false);
             }
           }}
+          onOpenTasks={() => setActivePage('tasks')}
           onOpenDevices={() => setActivePage('devices')}
           onOpenStats={() => setActivePage('stats')}
           onOpenFolders={() => setMobileSidebarOpen(true)}
+        />
+      )}
+
+      {activePage === 'tasks' && (
+        <TasksPage
+          tasks={activeTasks}
+          onAddTask={(title, opts) => void store.addTask(title, opts)}
+          onToggleTask={(id) => void store.toggleTask(id)}
+          onUpdateTask={(id, patch) => void store.updateTask(id, patch)}
+          onDeleteTask={(id) => void store.deleteTask(id)}
+          onClearCompleted={() => void store.clearCompleted()}
         />
       )}
 

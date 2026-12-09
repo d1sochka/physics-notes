@@ -1,8 +1,10 @@
-import { Activity, Cloud, FolderOpen, Search, X } from 'lucide-react';
+import { Activity, CheckSquare, Cloud, FolderOpen, Search, X } from 'lucide-react';
 
 interface MenuPageProps {
   searchQuery: string;
+  activeTasksCount: number;
   onSearchChange: (q: string) => void;
+  onOpenTasks: () => void;
   onOpenDevices: () => void;
   onOpenStats: () => void;
   onOpenFolders: () => void;
@@ -10,7 +12,9 @@ interface MenuPageProps {
 
 export function MenuPage({
   searchQuery,
+  activeTasksCount,
   onSearchChange,
+  onOpenTasks,
   onOpenDevices,
   onOpenStats,
   onOpenFolders,
@@ -44,6 +48,16 @@ export function MenuPage({
         <h2 className="page-section-title">Меню</h2>
 
         <div className="menu-list">
+          <button type="button" className="menu-card-btn" onClick={onOpenTasks}>
+            <CheckSquare size={20} strokeWidth={1.8} className="menu-card-icon" />
+            <span>Задачи и список дел</span>
+            {activeTasksCount > 0 && (
+              <span className="nav-count" style={{ marginLeft: 'auto' }}>
+                {activeTasksCount}
+              </span>
+            )}
+          </button>
+
           <button type="button" className="menu-card-btn" onClick={onOpenDevices}>
             <Cloud size={20} strokeWidth={1.8} className="menu-card-icon" />
             <span>Управление устройствами</span>
